@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import {groups,plans,depositChoices} from './src/catalog.js';
+let html=fs.readFileSync('public/index.html','utf8');
+html=html.replace('<link rel="stylesheet" href="/style.css">',()=>'<style>'+fs.readFileSync('public/style.css','utf8')+'</style>').replace('<link rel="icon" href="/favicon.svg">','');
+for(const [name,mime] of [['event-poster.jpg','image/jpeg'],['sponsorship.png','image/png']])html=html.replaceAll('/assets/'+name,'data:'+mime+';base64,'+fs.readFileSync('public/assets/'+name).toString('base64'));
+html=html.replace('<body>','<body><div style="position:sticky;top:0;z-index:20;background:#d7ae6c;color:#241719;text-align:center;padding:8px;font-size:14px">報名頁預覽・不儲存資料、不寄送 Email，尚未正式上線</div>');
+const config={groups,plans,depositChoices,state:'open',settings:{contact:'',opens_at:null,closes_at:null}};
+const shared=fs.readFileSync('public/shared.js','utf8').replaceAll('export ','');
+const app=fs.readFileSync('public/app.js','utf8').replace(/^import[^\n]*\n/,'').replace('let c,submissionKey=crypto.randomUUID()',"let c,submissionKey='preview'").replace('報名資料已收到</h3>','預覽操作完成</h3>').replace('匯款狀態：待核對','此為預覽，未建立報名資料').replace('核對完成後將寄出報名完成通知及報到 QR Code。','正式版在匯款核對後會寄出通知及 QR Code；本預覽不寄信。');
+const mock='window.fetch=async(path,options)=>({ok:true,json:async()=>path===\'/api/config\'?'+JSON.stringify(config)+':{id:\'PREVIEW-預覽編號\'}});';
+html=html.replace('<script type="module" src="/app.js"></script>',()=>'<script>'+mock+'\n'+shared+'\n'+app+'</script>');
+fs.writeFileSync('../deliverables/EMBA-registration-preview.html',html);

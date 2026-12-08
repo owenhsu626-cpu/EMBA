@@ -1,0 +1,7 @@
+# Set through wrangler secret put for production. Never commit actual keys.
+RESEND_API_KEY=
+EMAIL_FROM=
+# Example EMAIL_FROM: emba@bcb.com.tw (must be verified by the mail provider)
+
+# Local password-login bootstrap only; set the production value as a Worker Secret.
+ADMIN_INITIAL_PASSWORD=

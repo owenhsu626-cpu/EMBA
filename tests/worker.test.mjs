@@ -1,0 +1,147 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import worker from '../src/worker.js';
+import {PNG} from 'pngjs';
+import jsQR from 'jsqr';
+import {validateData,registrationState,depositChoices,groups} from '../src/catalog.js';
+import {fees,individualAttendeeTypes,tableAttendeeTypes} from '../public/fees.js';
+const origin='https://emba.bcb.com.tw';
+const testPassword='test-only-long-password';
+const sample=()=>({name:'測試校友',grade:'91',group:'企業管理組',phone:'0912345678',email:'test@example.org',remittance:'00123 extra',transferDate:'2026-10-14',diet:'葷食',companion:false,companionCount:0,depositChoice:depositChoices[0],sponsor:false,agree:true});
+function setup(){const db=new DatabaseSync(':memory:');for(const f of ['0001_initial.sql','0002_password_login.sql','0003_table_number.sql','0004_reconciliation_role.sql'])db.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));const DB={async batch(statements){db.exec('BEGIN');try{const results=[];for(const stmt of statements)results.push(await stmt.all());db.exec('COMMIT');return results;}catch(err){db.exec('ROLLBACK');throw err;}},prepare(sql){const stmt=db.prepare(sql);let args=[];return {bind(...a){args=a;return this;},async first(){return stmt.get(...args)||null;},async all(){return {results:stmt.all(...args)};},async run(){return stmt.run(...args);}};}};const env={DB,SITE_ORIGIN:origin,SUPER_ADMIN_EMAIL:'owenhsu626@gmail.com',ADMIN_INITIAL_PASSWORD:testPassword,EMAIL_FROM_NAME:'活動小組',EMAIL_FROM:'test@example.org',RESEND_API_KEY:'test',ASSETS:{fetch:()=>new Response('static')}};const pending=[];const ctx={waitUntil(p){pending.push(p);}};async function call(path,method='GET',data,cookie){const r=await worker.fetch(new Request(origin+path,{method,headers:{...(method!=='GET'?{origin,'Content-Type':'application/json'}:{}),...(cookie?{cookie}:{})},body:data?JSON.stringify(data):undefined}),env,ctx);await Promise.all(pending.splice(0));return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')};}return {db,env,call};}
+test('資料驗證保留不限制字数匯款欄位、級別與攜伴條件',()=>{assert.equal(validateData(sample()).remittance,'00123 extra');assert.throws(()=>validateData({...sample(),grade:'90'}));assert.throws(()=>validateData({...sample(),companion:true,companionCount:0}));assert.throws(()=>validateData({...sample(),transferDate:'2026-02-30'}));assert.throws(()=>validateData({...sample(),agree:false}));assert.equal(validateData({...sample(),sponsor:true,sponsorPlan:'gold',sponsorAmount:1}).sponsorAmount,200000);});
+test('事業經營組可用於校友報名及認桌名單',()=>{assert.ok(groups.includes('事業經營組'));assert.equal(validateData({...sample(),group:'事業經營組'}).group,'事業經營組');});
+test('時間邊界及空白截止',()=>{assert.equal(registrationState({}), 'open');assert.equal(registrationState({opens_at:'2030-01-01'},0),'upcoming');assert.equal(registrationState({closes_at:'2026-01-01'},Date.parse('2026-01-01')),'closed');});
+test('報名儲存、同一 Email 多次報名、送出重試不產生重複與截止',async()=>{const s=setup();const old=globalThis.fetch;globalThis.fetch=async()=>new Response('{}');try{const key=crypto.randomUUID();let r=await s.call('/api/register','POST',{data:sample(),submissionKey:key});assert.equal(r.status,201);r=await s.call('/api/register','POST',{data:sample(),submissionKey:key});assert.equal(r.body.duplicate,true);r=await s.call('/api/register','POST',{data:sample(),submissionKey:crypto.randomUUID()});assert.equal(r.status,201);assert.equal(s.db.prepare('SELECT count(*) c FROM registrations').get().c,2);assert.equal(s.db.prepare("SELECT count(*) c FROM emails WHERE status='sent'").get().c,2);s.db.exec("UPDATE settings SET closes_at='2000-01-01T00:00:00Z'");assert.equal((await s.call('/api/register','POST',{data:sample(),submissionKey:crypto.randomUUID()})).status,409);}finally{globalThis.fetch=old;}});
+test('密碼登入、後台授權、匯款確認通知、報到、保證金、並行修改及帳號停用',async()=>{const s=setup();let code,confirmedMail;const old=globalThis.fetch;globalThis.fetch=async(url,options)=>{const b=JSON.parse(options.body);if(b.subject==='後台登入驗證碼')code=b.html.match(/<strong>(\d{6})/)[1];if(b.subject.startsWith('匯款已確認'))confirmedMail=b.html;return new Response('{}');};try{
+ assert.equal((await s.call('/api/admin/registrations')).status,401);
+ let r=await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword});assert.equal(r.status,200);const cookie=r.cookie.split(';')[0];assert.equal((await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:'wrong-password'})).status,401);
+ await s.call('/api/admin/accounts','POST',{email:'staff@example.org',password:testPassword},cookie);r=await s.call('/api/login','POST',{email:'staff@example.org',password:testPassword});const staffCookie=r.cookie.split(';')[0];assert.equal((await s.call('/api/admin/accounts','GET',undefined,staffCookie)).status,403);
+ const reg=await s.call('/api/register','POST',{data:sample(),submissionKey:crypto.randomUUID()});const path='/api/admin/registration/'+reg.body.id;
+ assert.equal((await s.call(path,'PUT',{revision:1,checked_in:1},staffCookie)).status,400);
+ assert.equal((await s.call(path,'PUT',{revision:1,payment_status:'confirmed'},staffCookie)).status,200);
+ assert.equal(s.db.prepare("SELECT count(*) c FROM emails WHERE kind='confirmed' AND status='sent'").get().c,1);
+ assert.equal((await s.call(path,'PUT',{revision:1,checked_in:1},staffCookie)).status,409);
+ assert.equal((await s.call(path,'PUT',{revision:2,checked_in:1,deposit_status:'cash'},staffCookie)).status,200);
+ const entry=s.db.prepare('SELECT * FROM registrations').get();assert.equal(entry.deposit_status,'cash');assert.equal(s.db.prepare('SELECT count(*) c FROM audit').get().c,3);
+ const qr=await worker.fetch(new Request(origin+'/ticket/'+entry.ticket+'.svg'),s.env,{waitUntil(){}});assert.equal(qr.status,200);assert.match(await qr.text(),/<svg/);
+ const pngResponse=await worker.fetch(new Request(origin+'/ticket/'+entry.ticket+'.png'),s.env,{waitUntil(){}});assert.equal(pngResponse.status,200);assert.equal(pngResponse.headers.get('content-type'),'image/png');const png=PNG.sync.read(Buffer.from(await pngResponse.arrayBuffer()));const decoded=jsQR(new Uint8ClampedArray(png.data),png.width,png.height);assert.equal(decoded.data,origin+'/admin.html?ticket='+entry.ticket);assert.ok(confirmedMail.includes('/ticket/'+entry.ticket+'.png'));assert.ok(!confirmedMail.includes('.svg'));
+ const ticketPage=await worker.fetch(new Request(origin+'/ticket/'+entry.ticket),s.env,{waitUntil(){}});assert.ok((await ticketPage.text()).includes(entry.ticket+'.png'));
+ assert.equal((await worker.fetch(new Request(origin+'/ticket/missing.png'),s.env,{waitUntil(){}})).status,404);
+ await s.call('/api/admin/accounts','POST',{email:'staff@example.org',active:false},cookie);assert.equal((await s.call('/api/admin/registrations','GET',undefined,staffCookie)).status,401);
+ }finally{globalThis.fetch=old;}});
+test('寄信失敗保存通知紀錄、未知登入信箱無寄信與跨站寫入拒絕',async()=>{const s=setup();const old=globalThis.fetch;globalThis.fetch=async()=>new Response('',{status:500});try{await s.call('/api/register','POST',{data:sample(),submissionKey:crypto.randomUUID()});assert.equal(s.db.prepare('SELECT status FROM emails').get().status,'failed');assert.equal((await s.call('/api/login','POST',{email:'outsider@example.org',password:testPassword})).status,401);const r=await worker.fetch(new Request(origin+'/api/register',{method:'POST',headers:{origin:'https://evil.example'},body:'{}'}),s.env,{waitUntil(){}});assert.equal(r.status,403);}finally{globalThis.fetch=old;}});
+
+test('師長與貴賓免保證金，攜伴與現金贊助仍須匯款',()=>{for(const group of ['師長','貴賓']){const d={...sample(),group,depositChoice:undefined,remittance:'',transferDate:''};assert.equal(validateData(d).depositChoice,'免收保證金');assert.throws(()=>validateData({...d,companion:true,companionCount:1}));assert.throws(()=>validateData({...d,sponsor:true,sponsorPlan:'gold'}));assert.equal(validateData({...d,sponsor:true,sponsorPlan:'product'}).sponsorAmount,100000);}assert.throws(()=>validateData({...sample(),remittance:'',transferDate:''}));});
+
+test('三種報名類型的身分欄位與保證金規則',()=>{
+ const alumni=validateData({...sample(),registrationType:'individual',attendeeType:'alumni'});assert.equal(alumni.grade,'91');assert.equal(alumni.group,'企業管理組');assert.equal(alumni.attendeeType,'alumni');assert.equal(alumni.depositChoice,depositChoices[0]);
+ for(const attendeeType of ['teacher','guest']){const d=validateData({...sample(),registrationType:'guest',attendeeType,unitName:'測試單位',title:'院長',grade:'',group:'',remittance:'',transferDate:'',depositChoice:undefined});assert.equal(d.grade,'');assert.equal(d.group,'');assert.equal(d.depositChoice,'免收保證金');assert.equal(fees(d).total,0);assert.equal(d.title,'院長');const withFamily=validateData({...d,companion:true,companionCount:1,remittance:'123',transferDate:'2026-10-14'});assert.equal(fees(withFamily).total,2500);assert.throws(()=>validateData({...d,title:''}));}
+ assert.deepEqual(individualAttendeeTypes,['teacher','guest']);assert.deepEqual(tableAttendeeTypes,['guest','alumni','teacher']);
+ assert.throws(()=>validateData({...sample(),registrationType:'guest',attendeeType:'alumni_association',unitName:'測試單位',title:'理事長'}));assert.throws(()=>validateData({...sample(),registrationType:'table',attendeeType:'alumni_association',unitName:'測試單位',tableCount:1,rosterStatus:'pending',participants:[]}));
+ for(const attendeeType of ['guest','teacher']){const table=validateData({...sample(),registrationType:'table',attendeeType,unitName:attendeeType==='teacher'?'測試單位':'',grade:'',group:'',tableCount:1,rosterStatus:'pending',participants:[],depositChoice:undefined,remittance:'123',transferDate:'2026-10-14'});assert.equal(fees(table).total,20000);}
+ const otherOrganizer=validateData({...sample(),registrationType:'table',attendeeType:'alumni',group:'其他',groupOther:'',unitName:'其他單位',tableCount:1,rosterStatus:'pending',participants:[],depositChoice:undefined});assert.equal(otherOrganizer.unitName,'其他單位');
+ assert.throws(()=>validateData({...sample(),registrationType:'table',attendeeType:'alumni',grade:'',group:'',tableCount:1,rosterStatus:'pending',participants:[]}));
+});
+
+test('密碼雜湊、寄信獨立、密碼重設與初始設定防護',async()=>{
+ const s=setup();delete s.env.RESEND_API_KEY;delete s.env.EMAIL_FROM;
+ let r=await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword});assert.equal(r.status,200);const cookie=r.cookie.split(';')[0];
+ const digest=s.db.prepare('SELECT password_hash FROM admins').get().password_hash;assert.notEqual(digest,testPassword);assert.match(digest,/^pbkdf2-sha256\$100000\$/);
+ assert.equal((await s.call('/api/login/request','POST',{email:'owenhsu626@gmail.com'})).status,404);assert.equal((await s.call('/api/login/verify','POST',{})).status,404);
+ const accounts=await s.call('/api/admin/accounts','GET',undefined,cookie);assert.equal(accounts.body[0].has_password,1);assert.equal('password_hash' in accounts.body[0],false);
+ assert.equal((await s.call('/api/admin/accounts','POST',{email:'new@example.org'},cookie)).status,400);
+ assert.equal((await s.call('/api/admin/accounts','POST',{email:'staff@example.org',password:testPassword},cookie)).status,200);
+ const staff=await s.call('/api/login','POST',{email:'staff@example.org',password:testPassword});const staffCookie=staff.cookie.split(';')[0];
+ assert.equal((await s.call('/api/admin/accounts','POST',{email:'staff@example.org',password:'different-test-password'},cookie)).status,200);
+ assert.equal((await s.call('/api/me','GET',undefined,staffCookie)).status,401);
+ assert.equal((await s.call('/api/login','POST',{email:'staff@example.org',password:testPassword})).status,401);
+ assert.equal((await s.call('/api/login','POST',{email:'staff@example.org',password:'different-test-password'})).status,200);
+ assert.ok(!JSON.stringify(s.db.prepare('SELECT detail FROM audit').all()).includes(testPassword));
+ const fresh=setup();delete fresh.env.ADMIN_INITIAL_PASSWORD;assert.equal((await fresh.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword})).status,503);
+ // A stored password cannot be replaced by changing the initial-password secret.
+ s.env.ADMIN_INITIAL_PASSWORD='replacement-initial-password';assert.equal((await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:s.env.ADMIN_INITIAL_PASSWORD})).status,401);
+ assert.equal((await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword})).status,200);
+});
+
+test('認桌保存、名單待補、10 人完整姓名電話與身分名單',async()=>{
+ const s=setup();const old=globalThis.fetch;let mail;globalThis.fetch=async(_,opts)=>{mail=JSON.parse(opts.body);return new Response('{}');};
+ const table={...sample(),registrationType:'table',attendeeType:'alumni',grade:'91',group:'企業管理組',tableCount:1,depositChoice:undefined,rosterStatus:'pending',participants:[],companion:false};
+ try{
+  const r=await s.call('/api/register','POST',{data:table,submissionKey:crypto.randomUUID()});assert.equal(r.status,201);assert.equal(r.body.paymentRequired,true);
+  const saved=JSON.parse(s.db.prepare('SELECT data FROM registrations').get().data);assert.equal(saved.depositChoice,'免收保證金');assert.equal(saved.group,'企業管理組');assert.equal(saved.grade,'91');assert.equal(saved.tableCount,1);assert.equal(saved.rosterStatus,'pending');assert.ok(mail.html.includes('名單待補'));assert.ok(mail.html.includes('認桌贊助方案'));assert.ok(mail.html.includes('NT$20,000'));
+  const people=Array.from({length:10},(_,i)=>({role:['alumni','guest','teacher'][i%3],name:'出席者'+i,phone:'091234567'+i,grade:i%3===0?'91':'',group:i%3===0?'企業管理組':'',unitName:i%3===2?'測試單位':''}));
+  const full=validateData({...table,rosterStatus:'complete',participants:people});assert.equal(full.participants.length,10);assert.equal(full.participants[0].role,'alumni');assert.equal(full.participants[1].role,'guest');assert.equal(full.participants[2].unitName,'測試單位');
+  assert.equal(validateData({...table,tableCount:2,rosterStatus:'complete',participants:[...people,...people]}).participants.length,20);assert.equal(validateData({...table,tableCount:2,rosterStatus:'pending',participants:[]}).tableCount,2);assert.throws(()=>validateData({...table,tableCount:2,rosterStatus:'complete',participants:people}));assert.throws(()=>validateData({...table,rosterStatus:'complete',participants:people.slice(0,9)}));assert.throws(()=>validateData({...table,tableCount:51}));assert.throws(()=>validateData({...table,grade:''}));assert.throws(()=>validateData({...table,rosterStatus:'complete',participants:people.map((m,i)=>i===0?{...m,grade:''}:m)}));assert.throws(()=>validateData({...table,rosterStatus:'complete',participants:people.map((m,i)=>i===0?{...m,phone:''}:m)}));assert.throws(()=>validateData({...table,rosterStatus:'complete',participants:people.map((m,i)=>i===2?{...m,unitName:''}:m)}));assert.throws(()=>validateData({...table,remittance:'',transferDate:''}));
+ }finally{globalThis.fetch=old;}
+});
+
+test('工作人員刪除報名：權限、版本衝突、通知清理、QR 失效與稽核',async()=>{
+ const s=setup();const previous=globalThis.fetch;globalThis.fetch=async()=>new Response('{}');
+ try{
+  const login=await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword});const admin=login.cookie.split(';')[0];
+  await s.call('/api/admin/accounts','POST',{email:'delete-staff@example.org',password:testPassword},admin);
+  const staffLogin=await s.call('/api/login','POST',{email:'delete-staff@example.org',password:testPassword});const staff=staffLogin.cookie.split(';')[0];
+  const reg=await s.call('/api/register','POST',{data:sample(),submissionKey:crypto.randomUUID()});const id=reg.body.id,path='/api/admin/registration/'+id;
+  const record=s.db.prepare('SELECT ticket FROM registrations WHERE id=?').get(id);s.db.prepare("UPDATE registrations SET payment_status='confirmed' WHERE id=?").run(id);
+  assert.equal((await s.call(path,'DELETE',{revision:1})).status,401);
+  assert.equal((await s.call(path,'DELETE',{revision:0},staff)).status,409);assert.equal(s.db.prepare('SELECT count(*) c FROM emails').get().c,1);
+  assert.equal((await s.call(path,'DELETE',{revision:1},staff)).status,200);
+  assert.equal(s.db.prepare('SELECT count(*) c FROM registrations').get().c,0);assert.equal(s.db.prepare('SELECT count(*) c FROM emails').get().c,0);
+  const log=s.db.prepare("SELECT actor,detail FROM audit WHERE action='registration-delete'").get();assert.equal(log.actor,'delete-staff@example.org');assert.deepEqual(JSON.parse(log.detail),{revision:1});
+  const qr=await worker.fetch(new Request(origin+'/ticket/'+record.ticket+'.png'),s.env,{waitUntil(){}});assert.equal(qr.status,404);
+  assert.equal((await s.call(path,'DELETE',{revision:1},staff)).status,404);
+ }finally{globalThis.fetch=previous;}
+});
+
+test('保證金退還資格與桌次預留欄位',async()=>{
+ const s=setup();const old=globalThis.fetch;globalThis.fetch=async()=>new Response('{}');
+ try{
+  const login=await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword});const cookie=login.cookie.split(';')[0];
+  const reg=await s.call('/api/register','POST',{data:{...sample(),depositChoice:depositChoices[1]},submissionKey:crypto.randomUUID()});const path='/api/admin/registration/'+reg.body.id;
+  assert.equal((await s.call(path,'PUT',{revision:1,payment_status:'confirmed',checked_in:1},cookie)).status,200);
+  assert.equal((await s.call(path,'PUT',{revision:2,deposit_status:'cash'},cookie)).status,400);
+  assert.equal((await s.call(path,'PUT',{revision:2,table_number:'A01'},cookie)).status,200);assert.equal(s.db.prepare('SELECT table_number FROM registrations').get().table_number,'A01');
+  assert.equal((await s.call(path,'PUT',{revision:3,table_number:'A'.repeat(51)},cookie)).status,400);
+  assert.ok(s.db.prepare('SELECT detail FROM audit').all().some(x=>JSON.parse(x.detail).after?.tableNumber==='A01'));
+ }finally{globalThis.fetch=old;}
+});
+
+test('對帳人員只讀取必要欄位且僅能更新匯款狀態',async()=>{
+ const s=setup(),previous=globalThis.fetch;globalThis.fetch=async()=>new Response('{}');
+ try{
+  const admin=(await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword})).cookie.split(';')[0];
+  assert.equal((await s.call('/api/admin/accounts','POST',{email:'recon@example.org',password:testPassword,role:'reconciliation'},admin)).status,200);
+  const login=await s.call('/api/login','POST',{email:'recon@example.org',password:testPassword}),cookie=login.cookie.split(';')[0];
+  assert.deepEqual((await s.call('/api/me','GET',undefined,cookie)).body,{email:'recon@example.org',super:false,role:'reconciliation'});
+  const reg=await s.call('/api/register','POST',{data:sample(),submissionKey:crypto.randomUUID()}),id=reg.body.id;
+  const list=await s.call('/api/admin/reconciliations','GET',undefined,cookie);assert.equal(list.status,200);assert.equal(list.body[0].name,'測試校友');assert.equal(list.body[0].remittance,'00123 extra');assert.equal(list.body[0].amount,1000);assert.equal('email' in list.body[0],false);assert.equal('phone' in list.body[0],false);assert.equal('data' in list.body[0],false);
+  assert.equal((await s.call('/api/admin/registrations','GET',undefined,cookie)).status,403);
+  assert.equal((await s.call('/api/admin/registrations/manual','POST',{data:sample(),sendReceived:false},cookie)).status,403);
+  assert.equal((await s.call('/api/admin/settings','GET',undefined,cookie)).status,403);
+  assert.equal((await s.call('/api/admin/reconciliation/'+id,'PUT',{revision:1,checked_in:1,payment_status:'confirmed'},cookie)).status,400);
+  assert.equal((await s.call('/api/admin/reconciliation/'+id,'PUT',{revision:1,payment_status:'confirmed'},cookie)).status,200);
+  assert.equal(s.db.prepare("SELECT count(*) c FROM emails WHERE kind='confirmed'").get().c,1);
+  assert.equal((await s.call('/api/admin/reconciliation/'+id,'PUT',{revision:1,payment_status:'problem'},cookie)).status,409);
+  const accounts=await s.call('/api/admin/accounts','GET',undefined,admin);assert.equal(accounts.body.find(a=>a.email==='recon@example.org').role,'reconciliation');
+  assert.equal((await s.call('/api/admin/accounts','POST',{email:'recon@example.org',role:'manager'},admin)).status,200);
+  assert.equal((await s.call('/api/me','GET',undefined,cookie)).status,401);
+ }finally{globalThis.fetch=previous;}
+});
+
+test('後台手動新增與 CSV 批次匯入：驗證、稽核與重複保護',async()=>{
+ const s=setup(),previous=globalThis.fetch;globalThis.fetch=async()=>new Response('{}');
+ try{
+  const admin=(await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword})).cookie.split(';')[0];
+  assert.equal((await s.call('/api/admin/registrations/manual','POST',{data:sample(),sendReceived:false},admin)).status,201);
+  assert.equal(s.db.prepare('SELECT count(*) c FROM registrations').get().c,1);
+  assert.equal(s.db.prepare("SELECT count(*) c FROM audit WHERE action='registration-create'").get().c,1);
+  const rows=[{...sample(),name:'批次甲'},{...sample(),name:'批次乙',email:'second@example.org'}];
+  const bad=await s.call('/api/admin/registrations/import','POST',{rows:[rows[0],{...rows[1],diet:'不吃'}],sendReceived:false},admin);assert.equal(bad.status,400);assert.match(bad.body.error,/第 3 列/);assert.equal(s.db.prepare('SELECT count(*) c FROM registrations').get().c,1);
+  const imported=await s.call('/api/admin/registrations/import','POST',{rows,sendReceived:false},admin);assert.equal(imported.status,201);assert.equal(imported.body.created,2);assert.equal(s.db.prepare('SELECT count(*) c FROM registrations').get().c,3);
+  const duplicate=await s.call('/api/admin/registrations/import','POST',{rows,sendReceived:false},admin);assert.equal(duplicate.status,400);assert.match(duplicate.body.error,/已匯入過/);assert.equal(s.db.prepare('SELECT count(*) c FROM registrations').get().c,3);
+  assert.ok(s.db.prepare("SELECT detail FROM audit WHERE action='registration-create' AND detail LIKE '%csv%'").get());
+ }finally{globalThis.fetch=previous;}
+});
