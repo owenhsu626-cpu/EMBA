@@ -34,6 +34,8 @@ async function submit(form, callback) {
   } catch (err) {
     error.textContent = err.message;
     error.hidden = false;
+    error.focus({ preventScroll: true });
+    error.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   } finally {
     button.disabled = false;
   }

@@ -21,6 +21,8 @@ function report(error) {
   errorBox.textContent = error.message;
   errorBox.hidden = false;
   if (error.status === 401) showLogin();
+  errorBox.focus({ preventScroll: true });
+  errorBox.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
 }
 
 async function busy(button, action) {
@@ -56,7 +58,8 @@ function setMode(next) {
   byId('refund-tab').setAttribute('aria-pressed', String(mode === 'refund'));
   byId('camera-tools').hidden = mode !== 'gift';
   byId('desk-code-label').textContent = mode === 'gift' ? '人工兌換代碼或 QR Code 網址' : '退費編號';
-  lookup.elements.code.placeholder = mode === 'gift' ? 'G-XXXXXXXXXX' : 'R12001';
+  lookup.elements.code.placeholder = mode === 'gift' ? 'G-XXXXXXXXXX' : '例如 12001 或 R12001';
+  lookup.elements.code.inputMode = mode === 'refund' ? 'numeric' : 'text';
 }
 
 function giftCode(value) {
@@ -102,6 +105,8 @@ function renderResult(result) {
   button.hidden = !pending;
   button.textContent = mode === 'gift' ? '兌換贈品' : '確認退費';
   byId('desk-result').hidden = false;
+  byId('desk-ticket-name').focus({ preventScroll: true });
+  byId('desk-result').scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 }
 
 async function findCode(value) {

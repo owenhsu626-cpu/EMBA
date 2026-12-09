@@ -145,6 +145,7 @@ body.motion-ready [data-reveal].is-visible { opacity: 1; transform: translateY(0
 @media (max-width: 760px) {
   html { scroll-padding-top: 76px; }
   .event-page { font-size: 16px; }
+  .event-page .group-signup-top { display: none; }
   .event-page .topbar { min-height: 64px; gap: 14px; padding: 8px 18px; }
   .event-page .brand { font-size: 13px; }
   .event-page .topbar nav { gap: 16px; font-size: 14px; }
@@ -180,6 +181,11 @@ body.motion-ready [data-reveal].is-visible { opacity: 1; transform: translateY(0
   .event-page .amount-top { flex-wrap: wrap; gap: 8px 12px; }
   .event-page .amount-top > b { font-size: 16px; }
   .event-page .summary-total { font-size: 40px; }
+  .event-page .hero .onsite-entry { display: flex; width: min(100%, 280px); min-height: 54px; align-items: center; justify-content: center; }
+  .event-page .registration-type .radios { display: grid; grid-template-columns: 1fr; }
+  .event-page .registration-type .choice { width: 100%; }
+  .event-page #submit { width: 100%; min-height: 58px; }
+  .event-page #copy-bank-account { min-height: 48px; }
 }
 @media (max-width: 430px) {
   .amount-top { align-items: center; }

@@ -184,7 +184,7 @@ button:disabled { opacity: .58; cursor: wait; }
 .gift-spot img { width: clamp(106px, 27vw, 156px); height: auto; }
 .gift-spot #gift-manual { margin-top: 10px; }
 .gift-spot #gift-fallback { margin-top: 8px; color: var(--quiet); }
-.gift-spot code { display: block; color: var(--ink); font-size: 1rem; font-weight: 800; }
+.gift-spot code { display: block; color: var(--ink); font-size: 1rem; font-weight: 800; overflow-wrap: anywhere; }
 .seating-map { margin: 12px 0 0; padding-top: 17px; border-top: 1px solid var(--line); }
 .seating-map a { display: block; margin-top: 10px; }
 .seating-map img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
@@ -201,6 +201,7 @@ button:disabled { opacity: .58; cursor: wait; }
 .desk-ticket dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; }
 .desk-ticket dt { color: var(--quiet); }
 .desk-ticket dd { margin: 0; overflow-wrap: anywhere; font-weight: 700; }
+.desk-ticket #desk-confirm { width: 100%; min-height: 56px; margin-top: 8px; }
 .desk-links { display: flex; flex-wrap: wrap; gap: 8px 17px; margin-top: 18px; font-size: .9rem; }
 dialog {
   width: min(92vw, 410px);
@@ -220,6 +221,13 @@ dialog p { margin: 10px 0 18px; line-height: 1.6; }
   .event-art { display: none; }
   .onsite-main, .desk-layout { padding: 17px 12px max(24px, env(safe-area-inset-bottom)); }
   .check-panel { border-radius: 15px; }
+  .desk-nav button { min-height: 52px; }
+  #camera-toggle { width: 100%; min-height: 52px; }
+  .desk-ticket #desk-confirm { position: sticky; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 1; box-shadow: 0 8px 22px #48211238; }
+  .dialog-actions button { flex: 1; min-height: 52px; }
+  .gift-spot { grid-template-columns: 1fr; justify-items: start; gap: 18px; padding-block: 18px; }
+  .gift-spot img { width: min(60vw, 210px); justify-self: center; }
+  .gift-spot #gift-manual { min-height: 48px; }
 }
 
 @media (max-width: 410px) {

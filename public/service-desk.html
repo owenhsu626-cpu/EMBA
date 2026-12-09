@@ -43,13 +43,13 @@
       </div>
       <form id="desk-lookup">
         <label id="desk-code-label" for="desk-code">人工兌換代碼或 QR Code 網址</label>
-        <input id="desk-code" name="code" maxlength="400" autocomplete="off" autocapitalize="characters" required>
+        <input id="desk-code" name="code" maxlength="400" autocomplete="off" autocapitalize="characters" enterkeyhint="search" spellcheck="false" required>
         <button type="submit">查詢</button>
       </form>
       <p id="desk-notice" class="desk-notice" role="status" hidden></p>
       <section class="desk-ticket" id="desk-result" aria-labelledby="desk-ticket-name" hidden>
         <div class="desk-top">
-          <h2 id="desk-ticket-name"></h2>
+          <h2 id="desk-ticket-name" tabindex="-1"></h2>
           <strong id="desk-ticket-status"></strong>
         </div>
         <dl id="desk-ticket-info"></dl>
@@ -61,7 +61,7 @@
         <a href="/admin.html">原管理後台</a>
       </div>
     </section>
-    <p class="onsite-error" id="desk-error" role="alert" hidden></p>
+    <p class="onsite-error" id="desk-error" role="alert" tabindex="-1" hidden></p>
   </main>
   <dialog id="confirm-dialog" aria-labelledby="confirm-title">
     <h2 id="confirm-title"></h2>

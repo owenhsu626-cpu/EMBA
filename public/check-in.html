@@ -28,7 +28,7 @@
         <p class="intro">輸入報名時使用的姓名，查詢你的報名資料。</p>
         <form id="name-form">
           <label for="attendee-name">報名姓名</label>
-          <input id="attendee-name" name="name" autocomplete="name" maxlength="80" required placeholder="請輸入完整姓名">
+          <input id="attendee-name" name="name" autocomplete="name" enterkeyhint="search" maxlength="80" required placeholder="請輸入完整姓名">
           <button type="submit">查詢報名</button>
         </form>
         <p class="help">找不到資料或需要協助，請至現場報到櫃台。</p>
@@ -85,7 +85,7 @@
           <p>點圖可放大查看。</p>
         </figure>
       </section>
-      <p id="check-error" class="onsite-error" role="alert" hidden></p>
+      <p id="check-error" class="onsite-error" role="alert" tabindex="-1" hidden></p>
     </div>
   </main>
 </body>
