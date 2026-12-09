@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>現場報到｜中興 EMBA 校友回娘家</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/check-in.css">
+  <script type="module" src="/check-in.js"></script>
+</head>
+<body class="onsite">
+  <header class="onsite-top">
+    <a href="/">中興大學 EMBA</a>
+    <span>2026 校友回娘家</span>
+  </header>
+  <main class="onsite-layout">
+    <aside class="event-art">
+      <div class="event-art-copy">
+        <img src="/assets/logo.webp" alt="興聲不息 25 載">
+        <p>12.12（六）<br>潮港城 3 樓</p>
+      </div>
+    </aside>
+    <div class="onsite-main">
+      <section class="check-panel" id="search-panel" aria-labelledby="check-title">
+        <h1 id="check-title">現場報到</h1>
+        <p class="intro">輸入報名時使用的姓名，查詢你的報名資料。</p>
+        <form id="name-form">
+          <label for="attendee-name">報名姓名</label>
+          <input id="attendee-name" name="name" autocomplete="name" maxlength="80" required placeholder="請輸入完整姓名">
+          <button type="submit">查詢報名</button>
+        </form>
+        <p class="help">找不到資料或需要協助，請至現場報到櫃台。</p>
+      </section>
+      <section class="check-panel" id="verify-panel" aria-labelledby="verify-title" hidden>
+        <button class="link-button" id="back-to-search" type="button">← 返回姓名查詢</button>
+        <h1 id="verify-title">確認報名身分</h1>
+        <p id="identity-message" class="intro"></p>
+        <form id="verify-form">
+          <label for="attendee-group">級別與組別</label>
+          <select id="attendee-group" name="group" required></select>
+          <label for="phone-suffix">報名電話末四碼</label>
+          <input id="phone-suffix" name="phone" inputmode="numeric" pattern="[0-9０-９]{4}" maxlength="4" autocomplete="off" placeholder="請輸入末四碼" required>
+          <button type="submit">確認報到</button>
+        </form>
+      </section>
+      <section class="check-panel check-pass" id="pass-panel" aria-labelledby="pass-title" hidden>
+        <div class="pass-heading">
+          <h1 id="pass-title" tabindex="-1">報到成功</h1>
+          <p id="pass-name"></p>
+          <p class="pass-identity" id="pass-identity"></p>
+        </div>
+        <div class="table-spot">
+          <span>桌次</span>
+          <strong id="pass-table"></strong>
+        </div>
+        <div class="refund-spot">
+          <div>
+            <h2 id="refund-status"></h2>
+            <p id="refund-instruction"></p>
+          </div>
+          <div id="refund-values" hidden>
+            <strong id="refund-amount"></strong>
+            <span>退費編號</span>
+            <code id="refund-code"></code>
+          </div>
+        </div>
+        <div class="gift-spot">
+          <div>
+            <h2>領取贈品</h2>
+            <p id="gift-instruction"></p>
+            <details id="gift-fallback"><summary>查看贈品代碼</summary><code id="gift-code"></code></details>
+          </div>
+          <img id="gift-qr" width="156" height="156" alt="贈品兌換 QR Code">
+        </div>
+        <button class="link-button" id="start-over" type="button">返回姓名查詢</button>
+      </section>
+      <p id="check-error" class="onsite-error" role="alert" hidden></p>
+    </div>
+  </main>
+</body>
+</html>

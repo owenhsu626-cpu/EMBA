@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>現場服務櫃台｜中興 EMBA 校友回娘家</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/check-in.css">
+  <script src="/vendor/jsQR.js" defer></script>
+  <script type="module" src="/service-desk.js"></script>
+</head>
+<body class="onsite">
+  <header class="onsite-top">
+    <a href="/">中興大學 EMBA</a>
+    <span>2026 校友回娘家</span>
+  </header>
+  <main class="desk-layout">
+    <section class="check-panel" id="desk-login" aria-labelledby="desk-login-title" hidden>
+      <h1 id="desk-login-title">工作人員登入</h1>
+      <p class="intro">使用 EMBA 後台帳號登入現場服務櫃台。</p>
+      <form id="desk-login-form">
+        <label for="desk-email">Email</label>
+        <input id="desk-email" name="email" type="email" autocomplete="username" required>
+        <label for="desk-password">密碼</label>
+        <input id="desk-password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        <button type="submit">登入櫃台</button>
+      </form>
+    </section>
+    <section class="check-panel" id="desk-workspace" hidden>
+      <div class="desk-top">
+        <h1>現場服務櫃台</h1>
+        <button class="link-button" id="desk-logout" type="button">登出</button>
+      </div>
+      <nav class="desk-nav" aria-label="櫃台功能">
+        <button id="gift-tab" type="button" aria-pressed="true">贈品兌換</button>
+        <button id="refund-tab" type="button" aria-pressed="false">保證金退費</button>
+      </nav>
+      <div id="camera-tools">
+        <button id="camera-toggle" class="secondary-button" type="button" aria-pressed="false">開啟相機掃碼</button>
+        <video id="desk-camera" muted playsinline hidden aria-label="贈品 QR Code 掃描畫面"></video>
+      </div>
+      <form id="desk-lookup">
+        <label id="desk-code-label" for="desk-code">贈品代碼或 QR Code 網址</label>
+        <input id="desk-code" name="code" maxlength="400" autocomplete="off" autocapitalize="characters" required>
+        <button type="submit">查詢</button>
+      </form>
+      <p id="desk-notice" class="desk-notice" role="status" hidden></p>
+      <section class="desk-ticket" id="desk-result" aria-labelledby="desk-ticket-name" hidden>
+        <div class="desk-top">
+          <h2 id="desk-ticket-name"></h2>
+          <strong id="desk-ticket-status"></strong>
+        </div>
+        <dl id="desk-ticket-info"></dl>
+        <button id="desk-confirm" type="button"></button>
+      </section>
+      <div class="desk-links">
+        <a href="/check-in">來賓報到頁</a>
+        <a href="/api/event/entry-qr.svg" download="EMBA-現場報到QR.svg">下載入口 QR Code</a>
+        <a href="/admin.html">原管理後台</a>
+      </div>
+    </section>
+    <p class="onsite-error" id="desk-error" role="alert" hidden></p>
+  </main>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <form method="dialog" class="dialog-actions">
+      <button class="secondary-button" value="cancel" autofocus>取消</button>
+      <button value="confirm">確認</button>
+    </form>
+  </dialog>
+</body>
+</html>

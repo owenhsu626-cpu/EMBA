@@ -194,3 +194,5 @@ body.motion-ready [data-reveal].is-visible { opacity: 1; transform: translateY(0
   .event-page *, .event-page *::before, .event-page *::after { animation: none !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
   body.motion-ready [data-reveal] { opacity: 1; transform: none; }
 }
+
+.event-page .onsite-entry{display:inline-block;margin-top:1rem;padding:.65rem 1.25rem;border:1px solid #f1d6a4;border-radius:.65rem;background:#721f1b;color:#fff5e4;font-weight:700;text-decoration:none}.event-page .onsite-entry:hover{background:#8a352d}

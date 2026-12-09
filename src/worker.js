@@ -1,6 +1,7 @@
 import {passwordHash,verifyPassword,validPassword} from './passwords.js';
 import {fees,needsCashRefund,requiresDeposit,attendeeTypeLabels} from '../public/fees.js';
 import QRCode from 'qrcode/lib/server.js';
+import {publicEvent,staffEvent} from './event-check-in.js';
 import {groups,plans,depositChoices,validateData,registrationState} from './catalog.js';
 const now=()=>new Date().toISOString();
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -39,6 +40,7 @@ export default {async fetch(req,env,ctx){try{
  const u=new URL(req.url),path=u.pathname;
  if(!path.startsWith('/api/')&&!path.startsWith('/ticket/'))return env.ASSETS.fetch(req);
  if(req.method!=='GET'&&req.headers.get('origin')!==u.origin)fail('來源驗證失敗',403);
+ if(path.startsWith('/api/event/'))return await publicEvent(req,env,{body,fail,hash,json,limit,now});
  if(path==='/api/config'&&req.method==='GET'){const s=await env.DB.prepare('SELECT * FROM settings WHERE id=1').first();return json({settings:s,state:registrationState(s),groups,plans,depositChoices});}
  if(path==='/api/register'&&req.method==='POST'){
   await limit(env,'register:'+await hash(req.headers.get('cf-connecting-ip')||'local'),600,3600);
@@ -80,6 +82,7 @@ export default {async fetch(req,env,ctx){try{
   const allowed=path==='/api/admin/reconciliations'&&req.method==='GET'||path.startsWith('/api/admin/reconciliation/')&&req.method==='PUT';
   if(!allowed)fail('此帳號僅能使用匯款對帳功能',403);
  }
+ if(path.startsWith('/api/admin/event/'))return await staffEvent(req,env,a,{body,fail,json,now});
  if(path==='/api/admin/registrations'&&req.method==='GET'){const rows=(await env.DB.prepare('SELECT * FROM registrations ORDER BY created_at DESC').all()).results;return json(rows.map(r=>({...r,data:JSON.parse(r.data)})));}
  if(path==='/api/admin/registrations/manual'&&req.method==='POST'){
   const b=await body(req),data=validateData(b.data);if(typeof b.sendReceived!=='boolean')fail('請設定是否寄送報名通知');
@@ -153,7 +156,7 @@ export default {async fetch(req,env,ctx){try{
   if(!['pending','confirmed','problem'].includes(payment)||![0,1].includes(check)||!['pending','cash','charity','association'].includes(deposit))fail('狀態錯誤');
   if(deposit==='cash'&&!needsCashRefund(JSON.parse(data)))fail('此筆報名選擇免退還保證金');
   if(!requiresDeposit(JSON.parse(data))&&deposit!=='pending')fail('免收保證金者無須辦理保證金退款或捐贈');
-  if(check&&payment!=='confirmed')fail('匯款確認後才能報到');if(deposit!=='pending'&&!check)fail('完成報到後才能處理保證金');
+  if(check&&payment!=='confirmed'&&!(payment==='pending'&&fees(JSON.parse(data)).total===0))fail('匯款確認後才能報到');if(deposit!=='pending'&&!check)fail('完成報到後才能處理保證金');
   const r=await env.DB.prepare('UPDATE registrations SET data=?,payment_status=?,checked_in=?,deposit_status=?,table_number=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? RETURNING *').bind(data,payment,check,deposit,tableNumber,now(),id,b.revision).first();if(!r)fail('資料已被更新，請重新載入',409);
   await audit(env,a.email,'registration-update',id,{before:{data:JSON.parse(old.data),payment:old.payment_status,check:old.checked_in,deposit:old.deposit_status,tableNumber:old.table_number},after:{data:JSON.parse(data),payment,check,deposit,tableNumber}});
   if(payment==='confirmed'&&old.payment_status!=='confirmed'){const s=await env.DB.prepare('SELECT contact FROM settings WHERE id=1').first();env.CONTACT=s.contact;const e=await queue(env,r,'confirmed',id+'-confirmed-'+r.revision);ctx.waitUntil(deliver(env,e));}return json({ok:true});

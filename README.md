@@ -121,3 +121,20 @@ npm run deploy
 名單依原選擇顯示免退還、未退還、已退還。現金退還者在匯款確認並報到後，可使用每列末端的快速退還按鈕，確認現金已交付後記錄為已退還；操作人員與時間保留在稽核紀錄。非現金退還及免保證金者不得使用此操作。
 
 新增桌次欄位，空白顯示待安排，管理畫面可手動填寫，CSV 匯出包含桌次；需套用 0003_table_number.sql。CSV 匯入桌次入口目前預留且未啟用。後續收到姓名、桌次檔案後，再實作預覽、同名／未匹配姓名處理及正式匯入，不應直接依重複姓名覆寫。
+
+## 現場報到測試站
+
+- 來賓報到 `/check-in`。現場入口 QR Code 可從 `/api/event/entry-qr.svg` 下載。
+- 工作人員 `/service-desk`。既有一般工作人員或主管理者帳號可辦理贈品兌換及現金保證金退費。
+- 來賓以完整姓名查詢，接著核對級別、組別及報名電話末四碼。仍需核對款項的資料會引導到現場櫃台。沒有桌次的報名會顯示「請洽服務台」。
+- 贈品和保證金退費各自記錄。測試站透過獨立 D1，使用虛構名單，且無寄信金鑰。
+
+測試站的部署設定為 `wrangler.staging.jsonc`。第一次建立測試資料庫後，可用下列指令套用資料庫遷移並加入虛構名單。基礎管理帳號需另在測試資料庫設定。
+
+```sh
+npx wrangler d1 migrations apply DB --remote --config wrangler.staging.jsonc
+npx wrangler d1 execute DB --remote --config wrangler.staging.jsonc --file staging/demo.sql
+npx wrangler deploy --config wrangler.staging.jsonc
+```
+
+正式站沿用 `emba.bcb.com.tw` 與原本的 D1 綁定。驗收後先套用 `0005_event_check_in.sql`，再以正式設定部署程式。可在正式設定填寫 `CHECKIN_OPENS_AT`（含時區的 ISO 8601 時間）控制自助報到開放時間。
