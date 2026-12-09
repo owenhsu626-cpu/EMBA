@@ -165,7 +165,13 @@ button:disabled { opacity: .58; cursor: wait; }
 #refund-values { display: grid; gap: 3px; justify-items: end; }
 #refund-values strong { font-size: 1.27rem; }
 #refund-values span { font-size: .82rem; }
-#refund-code { font-size: clamp(.9rem, 3.1vw, 1.08rem); font-weight: 800; white-space: nowrap; }
+#refund-code {
+  font-size: clamp(1.9rem, 6.9vw, 2.6rem);
+  font-weight: 850;
+  letter-spacing: .035em;
+  line-height: 1.12;
+  white-space: nowrap;
+}
 
 .gift-spot {
   display: grid;
@@ -179,6 +185,10 @@ button:disabled { opacity: .58; cursor: wait; }
 .gift-spot #gift-manual { margin-top: 10px; }
 .gift-spot #gift-fallback { margin-top: 8px; color: var(--quiet); }
 .gift-spot code { display: block; color: var(--ink); font-size: 1rem; font-weight: 800; }
+.seating-map { margin: 12px 0 0; padding-top: 17px; border-top: 1px solid var(--line); }
+.seating-map a { display: block; margin-top: 10px; }
+.seating-map img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; }
+.seating-map p { margin: 8px 0 0; color: var(--quiet); font-size: .87rem; }
 
 .desk-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .desk-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 16px 0; }
@@ -210,4 +220,9 @@ dialog p { margin: 10px 0 18px; line-height: 1.6; }
   .event-art { display: none; }
   .onsite-main, .desk-layout { padding: 17px 12px max(24px, env(safe-area-inset-bottom)); }
   .check-panel { border-radius: 15px; }
+}
+
+@media (max-width: 410px) {
+  .refund-spot { grid-template-columns: 1fr; }
+  #refund-values { justify-items: start; }
 }

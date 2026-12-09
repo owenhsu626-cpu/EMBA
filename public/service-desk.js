@@ -81,10 +81,14 @@ function resultLine(label, value) {
 function renderResult(result) {
   current = result;
   const pending = result.status === 'pending';
+  const statuses = {
+    pending: mode === 'gift' ? '待兌換' : '待退費',
+    not_checked_in: '尚未報到',
+    completed: '已兌換',
+    refunded: '已退費',
+  };
   byId('desk-ticket-name').textContent = result.name;
-  byId('desk-ticket-status').textContent = pending
-    ? (mode === 'gift' ? '待兌換' : '待退費')
-    : (mode === 'gift' ? '已兌換' : '已退費');
+  byId('desk-ticket-status').textContent = statuses[result.status];
   byId('desk-ticket-info').replaceChildren(
     ...resultLine('級別／組別', [result.grade && result.grade + ' 級', result.group].filter(Boolean).join('・') || '未填'),
     ...resultLine('桌次', result.table || '尚未分配'),

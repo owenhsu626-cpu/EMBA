@@ -20,6 +20,7 @@
   "vars": {
     "SITE_ORIGIN": "https://emba-homecoming-2026-staging.owenhsu626.workers.dev",
     "SUPER_ADMIN_EMAIL": "desk-test@example.invalid",
-    "EMAIL_FROM_NAME": "EMBA 測試站"
+    "EMAIL_FROM_NAME": "EMBA 測試站",
+    "EVENT_SEATING_MAP": "/assets/seating-map-demo.png"
   }
 }

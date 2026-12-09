@@ -10,7 +10,9 @@ import {fees,individualAttendeeTypes,tableAttendeeTypes} from '../public/fees.js
 const origin='https://emba.bcb.com.tw';
 const testPassword='test-only-long-password';
 const sample=()=>({name:'測試校友',grade:'91',group:'企業管理組',phone:'0912345678',email:'test@example.org',remittance:'00123 extra',transferDate:'2026-10-14',diet:'葷食',companion:false,companionCount:0,depositChoice:depositChoices[0],sponsor:false,agree:true});
-function setup(){const db=new DatabaseSync(':memory:');for(const f of ['0001_initial.sql','0002_password_login.sql','0003_table_number.sql','0004_reconciliation_role.sql','0005_event_check_in.sql','0006_event_refund_numbers.sql'])db.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));const DB={async batch(statements){db.exec('BEGIN');try{const results=[];for(const stmt of statements)results.push(await stmt.all());db.exec('COMMIT');return results;}catch(err){db.exec('ROLLBACK');throw err;}},prepare(sql){const stmt=db.prepare(sql);let args=[];return {bind(...a){args=a;return this;},async first(){return stmt.get(...args)||null;},async all(){return {results:stmt.all(...args)};},async run(){return stmt.run(...args);}};}};const env={DB,SITE_ORIGIN:origin,SUPER_ADMIN_EMAIL:'owenhsu626@gmail.com',ADMIN_INITIAL_PASSWORD:testPassword,EMAIL_FROM_NAME:'活動小組',EMAIL_FROM:'test@example.org',RESEND_API_KEY:'test',ASSETS:{fetch:()=>new Response('static')}};const pending=[];const ctx={waitUntil(p){pending.push(p);}};async function call(path,method='GET',data,cookie){const r=await worker.fetch(new Request(origin+path,{method,headers:{...(method!=='GET'?{origin,'Content-Type':'application/json'}:{}),...(cookie?{cookie}:{})},body:data?JSON.stringify(data):undefined}),env,ctx);await Promise.all(pending.splice(0));return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')};}return {db,env,call};}
+const preassignMigration='0007_preassign_event_refund_numbers.sql';
+const migrationFiles=['0001_initial.sql','0002_password_login.sql','0003_table_number.sql','0004_reconciliation_role.sql','0005_event_check_in.sql','0006_event_refund_numbers.sql',preassignMigration];
+function setup(migrations=migrationFiles){const db=new DatabaseSync(':memory:');for(const f of migrations)db.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));const DB={async batch(statements){db.exec('BEGIN');try{const results=[];for(const stmt of statements)results.push(await stmt.all());db.exec('COMMIT');return results;}catch(err){db.exec('ROLLBACK');throw err;}},prepare(sql){const stmt=db.prepare(sql);let args=[];return {bind(...a){args=a;return this;},async first(){return stmt.get(...args)||null;},async all(){return {results:stmt.all(...args)};},async run(){return stmt.run(...args);}};}};const env={DB,SITE_ORIGIN:origin,SUPER_ADMIN_EMAIL:'owenhsu626@gmail.com',ADMIN_INITIAL_PASSWORD:testPassword,EMAIL_FROM_NAME:'活動小組',EMAIL_FROM:'test@example.org',RESEND_API_KEY:'test',ASSETS:{fetch:()=>new Response('static')}};const pending=[];const ctx={waitUntil(p){pending.push(p);}};async function call(path,method='GET',data,cookie){const r=await worker.fetch(new Request(origin+path,{method,headers:{...(method!=='GET'?{origin,'Content-Type':'application/json'}:{}),...(cookie?{cookie}:{})},body:data?JSON.stringify(data):undefined}),env,ctx);await Promise.all(pending.splice(0));return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')};}return {db,env,call};}
 test('資料驗證保留不限制字数匯款欄位、級別與攜伴條件',()=>{assert.equal(validateData(sample()).remittance,'00123 extra');assert.throws(()=>validateData({...sample(),grade:'90'}));assert.throws(()=>validateData({...sample(),companion:true,companionCount:0}));assert.throws(()=>validateData({...sample(),transferDate:'2026-02-30'}));assert.throws(()=>validateData({...sample(),agree:false}));assert.equal(validateData({...sample(),sponsor:true,sponsorPlan:'gold',sponsorAmount:1}).sponsorAmount,200000);});
 test('事業經營組可用於校友報名及認桌名單',()=>{assert.ok(groups.includes('事業經營組'));assert.equal(validateData({...sample(),group:'事業經營組'}).group,'事業經營組');});
 test('時間邊界及空白截止',()=>{assert.equal(registrationState({}), 'open');assert.equal(registrationState({opens_at:'2030-01-01'},0),'upcoming');assert.equal(registrationState({closes_at:'2026-01-01'},Date.parse('2026-01-01')),'closed');});
@@ -148,12 +150,15 @@ test('後台手動新增與 CSV 批次匯入：驗證、稽核與重複保護',a
 
 test('姓名同名驗證、桌次、贈品 QR 和退款編號在自助報到後可重複查看', async () => {
  const s=setup();
+ s.env.EVENT_SEATING_MAP='/assets/seating-map-demo.png';
  const cash={...sample(),name:'陳同名',attendeeType:'alumni',phone:'0912001234'};
  const noRefund={...cash,grade:'92',group:'行銷組',phone:'0912009876',depositChoice:depositChoices[1]};
  const now=new Date().toISOString();
  const row=s.db.prepare("INSERT INTO registrations(id,submission_key,data,created_at,updated_at,ticket,payment_status,table_number) VALUES(?,?,?,?,?,?,'confirmed',?)");
  row.run('cash','cash',JSON.stringify(cash),now,now,'cash-ticket','A12');
  row.run('no-refund','no-refund',JSON.stringify(noRefund),now,now,'no-refund-ticket','B02');
+ assert.equal(s.db.prepare("SELECT number FROM event_refund_assignments WHERE registration_id='cash'").get().number,12001);
+ assert.equal(s.db.prepare('SELECT count(*) c FROM event_passes').get().c,0);
  const options=await s.call('/api/event/find','POST',{name:' 陳同名 '});
  assert.equal(options.status,200);
  assert.equal(options.body.multiple,true);
@@ -163,18 +168,20 @@ test('姓名同名驗證、桌次、贈品 QR 和退款編號在自助報到後�
  const first=await s.call('/api/event/check-in','POST',check);
  assert.equal(first.status,200);
  assert.equal(first.body.table,'A12');
+ assert.equal(first.body.seatingMap,'/assets/seating-map-demo.png');
  assert.equal(first.body.refund.code,'R12001');
  assert.equal(first.body.refund.amount,1000);
  assert.equal(first.body.refund.status,'pending');
  assert.match(first.body.gift.manualCode,/^G-[A-F0-9]{10}$/);
  assert.deepEqual((await s.call('/api/event/check-in','POST',check)).body,first.body);
+ assert.equal(s.db.prepare('SELECT next_number FROM event_refund_sequence').get().next_number,12002);
  assert.equal(s.db.prepare("SELECT count(*) c FROM audit WHERE action='event-check-in'").get().c,1);
  const gift=await worker.fetch(new Request(origin+first.body.gift.qr),s.env,{waitUntil(){}});
  assert.equal(gift.status,200);
  assert.match(await gift.text(),/<svg/);
  const other=await s.call('/api/event/check-in','POST',{name:'陳同名',grade:'92',group:'行銷組'});
  assert.deepEqual(other.body.refund,{status:'none',code:null,amount:0});
- assert.equal(s.db.prepare("SELECT refund_code FROM event_passes WHERE registration_id='no-refund'").get().refund_code,null);
+ assert.equal(s.db.prepare("SELECT number FROM event_refund_assignments WHERE registration_id='no-refund'").get(),undefined);
  row.run('older-pass','older-pass',JSON.stringify({...cash,name:'測試舊票'}),now,now,'old-ticket','A13');
  s.db.exec("UPDATE registrations SET checked_in=1 WHERE id='older-pass'");
  s.db.prepare("INSERT INTO event_passes(registration_id,gift_code,refund_code,issued_at) VALUES(?,?,?,?)")
@@ -196,9 +203,13 @@ test('櫃台需授權、兌換與退款各記一次，報到狀態與原後台�
  const insert=s.db.prepare("INSERT INTO registrations(id,submission_key,data,created_at,updated_at,ticket,payment_status) VALUES(?,?,?,?,?,?,?)");
  insert.run('confirmed','confirmed',JSON.stringify(sample()),timestamp,timestamp,'ticket-a','confirmed');
  const paidCheck={name:'測試校友',grade:'91',group:'企業管理組'};
- const pass=(await s.call('/api/event/check-in','POST',paidCheck)).body;
  const login=await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword});
  const manager=login.cookie.split(';')[0];
+ const reserved=await s.call('/api/admin/event/refund/lookup','POST',{code:'R12001'},manager);
+ assert.equal(reserved.body.status,'not_checked_in');
+ assert.equal((await s.call('/api/admin/event/refund/confirm','POST',{code:'R12001',revision:reserved.body.revision},manager)).status,409);
+ const pass=(await s.call('/api/event/check-in','POST',paidCheck)).body;
+ assert.equal(pass.refund.code,reserved.body.code);
  await s.call('/api/admin/accounts','POST',{email:'counter@example.invalid',password:testPassword,role:'reconciliation'},manager);
  const recon=(await s.call('/api/login','POST',{email:'counter@example.invalid',password:testPassword})).cookie.split(';')[0];
 
@@ -229,9 +240,32 @@ test('櫃台需授權、兌換與退款各記一次，報到狀態與原後台�
 
  insert.run('pending','pending',JSON.stringify({...sample(),name:'待對帳同學'}),timestamp,timestamp,'ticket-b','pending');
  assert.equal((await s.call('/api/event/check-in','POST',{...paidCheck,name:'待對帳同學'})).status,409);
+ assert.equal(s.db.prepare("SELECT number FROM event_refund_assignments WHERE registration_id='pending'").get(),undefined);
+ s.db.exec("UPDATE registrations SET payment_status='confirmed' WHERE id='pending'");
+ assert.equal(s.db.prepare("SELECT number FROM event_refund_assignments WHERE registration_id='pending'").get().number,12002);
  insert.run('teacher','teacher',JSON.stringify({...sample(),name:'測試老師',registrationType:'guest',attendeeType:'teacher',grade:'',group:''}),timestamp,timestamp,'ticket-c','pending');
  const teacher=await s.call('/api/event/check-in','POST',{name:'測試老師',grade:'',group:'師長'});
  assert.equal(teacher.status,200);
  assert.equal(teacher.body.refund.status,'none');
  assert.equal((await s.call('/api/admin/registration/teacher','PUT',{revision:2,table_number:'T01'},manager)).status,200);
+});
+
+test('既有退費名單依報名時間預配，保留已發出的編號', () => {
+ const {db}=setup(migrationFiles.slice(0,-1));
+ const insert=db.prepare("INSERT INTO registrations(id,submission_key,data,created_at,updated_at,ticket,payment_status) VALUES(?,?,?,?,?,?,'confirmed')");
+ const entries=[
+  ['late','2026-10-20T09:00:00Z',sample()],
+  ['early','2026-10-20T08:45:00Z',sample()],
+  ['existing','2026-10-20T08:00:00Z',sample()],
+  ['donation','2026-10-20T07:00:00Z',{...sample(),depositChoice:depositChoices[1]}],
+ ];
+ for(const [id,time,data] of entries) insert.run(id,id,JSON.stringify(data),time,time,id);
+ db.exec("INSERT INTO event_passes(registration_id,gift_code,refund_code,issued_at) VALUES('existing','gift','R12001','2026-12-12T03:00:00Z')");
+ db.exec(readFileSync(new URL('../migrations/'+preassignMigration,import.meta.url),'utf8'));
+ const numbers=db.prepare('SELECT registration_id,number FROM event_refund_assignments ORDER BY number').all();
+ assert.deepEqual(numbers.map(row=>[row.registration_id,row.number]),[
+  ['existing',12001],['early',12002],['late',12003],
+ ]);
+ assert.equal(db.prepare('SELECT next_number FROM event_refund_sequence').get().next_number,12004);
+ assert.equal(db.prepare('SELECT sum(checked_in) c FROM registrations').get().c,0);
 });

@@ -2,8 +2,9 @@ import QRCode from 'qrcode/lib/server.js';
 import { attendeeTypeLabels, fees, needsCashRefund } from '../public/fees.js';
 
 const nameExpression = "lower(replace(replace(trim(json_extract(data,'$.name')), ' ', ''), '　', ''))";
-const passQuery = `SELECT r.*, p.gift_code, p.refund_code, p.gift_redeemed_at
-  FROM event_passes p JOIN registrations r ON r.id=p.registration_id`;
+const passQuery = `SELECT r.*, p.gift_code, 'R' || a.number AS refund_code, p.gift_redeemed_at
+  FROM event_passes p JOIN registrations r ON r.id=p.registration_id
+  LEFT JOIN event_refund_assignments a ON a.registration_id=r.id`;
 const normalizeCode = (value) => String(value ?? '').trim().toUpperCase().replace(/[\s-]/g, '');
 const newCode = () => crypto.randomUUID().replaceAll('-', '').toUpperCase();
 
@@ -25,13 +26,14 @@ function cashStatus(row, data) {
   return row.deposit_status === 'pending' ? 'pending' : 'none';
 }
 
-function guestPass(row) {
+function guestPass(row, seatingMap) {
   const data = JSON.parse(row.data);
   const refundStatus = cashStatus(row, data);
   return {
     name: data.name,
     ...identity(data),
     table: row.table_number,
+    seatingMap: seatingMap || null,
     gift: {
       code: row.gift_code,
       manualCode: 'G-' + row.gift_code.slice(0, 10),
@@ -51,10 +53,10 @@ function auditChange(env, id, actor, action, detail, timestamp) {
     SELECT ?,?,?,?,? WHERE changes()=1`).bind(id, actor, action, JSON.stringify(detail), timestamp);
 }
 
-async function checkIn(env, row, issueRefundNumber, now) {
+async function checkIn(env, row, now) {
   // Retried requests keep the original codes, including after a staff-assisted check-in.
   const timestamp = now();
-  const statements = [
+  await env.DB.batch([
     env.DB.prepare(`UPDATE registrations SET checked_in=1,updated_at=?,revision=revision+1
       WHERE id=? AND revision=? AND checked_in=0`).bind(timestamp, row.id, row.revision),
     auditChange(env, row.id, 'self-service', 'event-check-in', {}, timestamp),
@@ -62,21 +64,7 @@ async function checkIn(env, row, issueRefundNumber, now) {
       SELECT id,?,? FROM registrations WHERE id=? AND checked_in=1 AND revision IN (?,?)
       ON CONFLICT(registration_id) DO NOTHING`)
       .bind(newCode(), timestamp, row.id, row.revision, row.revision + 1),
-  ];
-  if (issueRefundNumber) {
-    // Allocate once in the same transaction as check-in. Older test passes get a numeric code on their next visit.
-    statements.push(
-      env.DB.prepare(`UPDATE event_passes
-        SET refund_code=(SELECT 'R' || next_number FROM event_refund_sequence WHERE id=1)
-        WHERE registration_id=? AND (refund_code IS NULL OR refund_code LIKE 'R-%')
-        AND EXISTS (SELECT 1 FROM event_refund_sequence WHERE id=1 AND next_number<=99999)
-        AND EXISTS (SELECT 1 FROM registrations WHERE id=? AND checked_in=1 AND payment_status='confirmed'
-          AND deposit_status='pending' AND revision IN (?,?) AND data=?)`)
-        .bind(row.id, row.id, row.revision, row.revision + 1, row.data),
-      env.DB.prepare('UPDATE event_refund_sequence SET next_number=next_number+1 WHERE id=1 AND changes()=1'),
-    );
-  }
-  await env.DB.batch(statements);
+  ]);
   return env.DB.prepare(passQuery + ' WHERE r.id=? AND r.checked_in=1').bind(row.id).first();
 }
 
@@ -138,14 +126,14 @@ export async function publicEvent(req, env, { body, fail, hash, json, limit, now
     fail('這筆報名仍需核對款項，請至現場報到櫃台', 409);
   }
 
-  const checked = await checkIn(env, row, cashStatus(row, data) === 'pending', now);
+  const checked = await checkIn(env, row, now);
   if (!checked || checked.data !== row.data || checked.payment_status !== row.payment_status || (checked.revision !== row.revision && checked.revision !== row.revision + 1)) {
     fail('報名資料已更新，請重新查詢', 409);
   }
   if (cashStatus(checked, data) === 'pending' && !/^R\d{5}$/.test(checked.refund_code ?? '')) {
-    fail('目前無法產生退費編號，請洽現場工作人員', 409);
+    fail('此報名尚未設定退費編號，請洽現場工作人員', 409);
   }
-  return json(guestPass(checked));
+  return json(guestPass(checked, env.EVENT_SEATING_MAP));
 }
 
 async function findGiftPass(env, code, fail) {
@@ -163,13 +151,16 @@ async function findGiftPass(env, code, fail) {
 async function findRefundPass(env, code, fail) {
   const match = code.match(/^R?(\d{5})$/);
   if (!match || Number(match[1]) < 12001) fail('請輸入五位數退費編號，例如 R12001');
-  return env.DB.prepare(passQuery + ' WHERE p.refund_code=? AND r.checked_in=1')
-    .bind('R' + match[1]).first();
+  return env.DB.prepare(`SELECT r.*, 'R' || a.number AS refund_code
+    FROM event_refund_assignments a JOIN registrations r ON a.registration_id=r.id
+    WHERE a.number=?`).bind(Number(match[1])).first();
 }
 
 function deskResult(row, mode) {
   const data = JSON.parse(row.data);
   const refundStatus = cashStatus(row, data);
+  const giftStatus = row.gift_redeemed_at ? 'completed' : 'pending';
+  const deskRefundStatus = refundStatus === 'pending' && !row.checked_in ? 'not_checked_in' : refundStatus;
   return {
     name: data.name,
     ...identity(data),
@@ -177,7 +168,7 @@ function deskResult(row, mode) {
     revision: row.revision,
     phoneLast4: phoneSuffix(data.phone),
     code: mode === 'gift' ? row.gift_code : row.refund_code,
-    status: mode === 'gift' ? (row.gift_redeemed_at ? 'completed' : 'pending') : refundStatus,
+    status: mode === 'gift' ? giftStatus : deskRefundStatus,
     amount: mode === 'refund' && refundStatus !== 'none' ? fees(data).deposit : 0,
   };
 }
@@ -194,6 +185,7 @@ export async function staffEvent(req, env, actor, { body, fail, json, now }) {
   const details = deskResult(row, mode);
   if (mode === 'refund' && details.status === 'none') fail('此報名資料沒有可辦理的現金退費', 404);
   if (action === 'lookup') return json(details);
+  if (details.status === 'not_checked_in') fail('這位來賓尚未完成報到', 409);
   if (details.status !== 'pending') fail(mode === 'gift' ? '這份贈品已兌換' : '這筆保證金已退還', 409);
   if (input.revision !== row.revision) fail('報名資料已更新，請重新查詢', 409);
 

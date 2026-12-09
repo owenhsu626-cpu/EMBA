@@ -68,6 +68,12 @@ function renderPass(pass) {
   showManualGift(false);
   if (!pass.gift.redeemed) byId('gift-qr').src = pass.gift.qr;
   byId('gift-code').textContent = pass.gift.redeemed ? '' : pass.gift.manualCode;
+  const map = byId('seating-map');
+  map.hidden = !pass.seatingMap;
+  if (pass.seatingMap) {
+    byId('seating-map-link').href = pass.seatingMap;
+    byId('seating-map-image').src = pass.seatingMap;
+  }
   show('pass-panel');
   byId('pass-title').focus();
 }
