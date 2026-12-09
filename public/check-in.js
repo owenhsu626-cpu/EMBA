@@ -78,11 +78,15 @@ search.addEventListener('submit', (event) => {
       select.append(placeholder);
     }
     options.forEach((info, index) => select.add(new Option(groupText(info) || '報名未填級別與組別', String(index))));
-    byId('identity-message').textContent = result.multiple
-      ? '找到多筆同名報名。請核對級別、組別及電話末四碼。'
-      : '請核對級別、組別，再輸入報名電話末四碼。';
+    const unresolved = result.multiple && options.length === 1;
+    verify.querySelector('button[type="submit"]').hidden = unresolved;
+    byId('identity-message').textContent = unresolved
+      ? '多筆同名報名的級別與組別相同，請至現場報到櫃台核對。'
+      : result.multiple
+        ? '找到多筆同名報名，請選擇你的級別與組別。'
+        : '請核對級別與組別，再確認報到。';
     show('verify-panel');
-    (options.length > 1 ? select : verify.elements.phone).focus();
+    select.focus();
   });
 });
 
@@ -90,10 +94,7 @@ verify.addEventListener('submit', (event) => {
   event.preventDefault();
   submit(verify, async () => {
     const identity = options[Number(verify.elements.group.value)];
-    const pass = await api('/api/event/check-in', 'POST', {
-      name, ...identity, phoneSuffix: verify.elements.phone.value,
-    });
-    verify.elements.phone.value = '';
+    const pass = await api('/api/event/check-in', 'POST', { name, ...identity });
     renderPass(pass);
   });
 });

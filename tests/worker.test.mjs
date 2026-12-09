@@ -158,9 +158,8 @@ test('姓名同名驗證、桌次、贈品 QR 和退款編號在自助報到後�
  assert.equal(options.status,200);
  assert.equal(options.body.multiple,true);
  assert.deepEqual(options.body.options,[{grade:'91',group:'企業管理組'},{grade:'92',group:'行銷組'}]);
- const check={name:'陳同名',grade:'91',group:'企業管理組',phoneSuffix:'9999'};
- assert.equal((await s.call('/api/event/check-in','POST',check)).status,404);
- check.phoneSuffix='1234';
+ const check={name:'陳同名',grade:'91',group:'企業管理組'};
+ assert.equal((await s.call('/api/event/check-in','POST',{...check,group:'財務金融組'})).status,404);
  const first=await s.call('/api/event/check-in','POST',check);
  assert.equal(first.status,200);
  assert.equal(first.body.table,'A12');
@@ -172,8 +171,13 @@ test('姓名同名驗證、桌次、贈品 QR 和退款編號在自助報到後�
  const gift=await worker.fetch(new Request(origin+first.body.gift.qr),s.env,{waitUntil(){}});
  assert.equal(gift.status,200);
  assert.match(await gift.text(),/<svg/);
- const other=await s.call('/api/event/check-in','POST',{name:'陳同名',grade:'92',group:'行銷組',phoneSuffix:'9876'});
+ const other=await s.call('/api/event/check-in','POST',{name:'陳同名',grade:'92',group:'行銷組'});
  assert.deepEqual(other.body.refund,{status:'none',code:null,amount:0});
+ row.run('same-class','same-class',JSON.stringify({...cash,phone:'0912005555'}),now,now,'same-class-ticket','A15');
+ const ambiguous=await s.call('/api/event/check-in','POST',check);
+ assert.equal(ambiguous.status,409);
+ assert.match(ambiguous.body.error,/現場工作人員/);
+ assert.equal(s.db.prepare("SELECT checked_in FROM registrations WHERE id='same-class'").get().checked_in,0);
 });
 
 test('櫃台需授權、兌換與退款各記一次，報到狀態與原後台同步', async () => {
@@ -181,7 +185,7 @@ test('櫃台需授權、兌換與退款各記一次，報到狀態與原後台�
  const timestamp=new Date().toISOString();
  const insert=s.db.prepare("INSERT INTO registrations(id,submission_key,data,created_at,updated_at,ticket,payment_status) VALUES(?,?,?,?,?,?,?)");
  insert.run('confirmed','confirmed',JSON.stringify(sample()),timestamp,timestamp,'ticket-a','confirmed');
- const paidCheck={name:'測試校友',grade:'91',group:'企業管理組',phoneSuffix:'5678'};
+ const paidCheck={name:'測試校友',grade:'91',group:'企業管理組'};
  const pass=(await s.call('/api/event/check-in','POST',paidCheck)).body;
  const login=await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword});
  const manager=login.cookie.split(';')[0];
@@ -213,7 +217,7 @@ test('櫃台需授權、兌換與退款各記一次，報到狀態與原後台�
  insert.run('pending','pending',JSON.stringify({...sample(),name:'待對帳同學'}),timestamp,timestamp,'ticket-b','pending');
  assert.equal((await s.call('/api/event/check-in','POST',{...paidCheck,name:'待對帳同學'})).status,409);
  insert.run('teacher','teacher',JSON.stringify({...sample(),name:'測試老師',registrationType:'guest',attendeeType:'teacher',grade:'',group:''}),timestamp,timestamp,'ticket-c','pending');
- const teacher=await s.call('/api/event/check-in','POST',{name:'測試老師',grade:'',group:'師長',phoneSuffix:'5678'});
+ const teacher=await s.call('/api/event/check-in','POST',{name:'測試老師',grade:'',group:'師長'});
  assert.equal(teacher.status,200);
  assert.equal(teacher.body.refund.status,'none');
  assert.equal((await s.call('/api/admin/registration/teacher','PUT',{revision:2,table_number:'T01'},manager)).status,200);

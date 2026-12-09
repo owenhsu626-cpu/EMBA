@@ -110,16 +110,14 @@ export async function publicEvent(req, env, { body, fail, hash, json, limit, now
     return json({ options, multiple: candidates.length > 1 });
   }
 
-  const suffix = typeof input.phoneSuffix === 'string' ? input.phoneSuffix.normalize('NFKC').trim() : '';
-  if (!/^\d{4}$/.test(suffix)) fail('請輸入報名電話末四碼');
   if (typeof input.grade !== 'string' || typeof input.group !== 'string') fail('請確認級別和組別');
   await limit(env, 'event-verify:' + await hash(name), 10, 900);
   const matches = candidates.filter(({ data }) => {
     const info = identity(data);
-    return info.grade === input.grade && info.group === input.group && phoneSuffix(data.phone) === suffix;
+    return info.grade === input.grade && info.group === input.group;
   });
-  if (!matches.length) fail('資料未能通過驗證，請確認組別和電話末四碼，或洽現場報到櫃台', 404);
-  if (matches.length !== 1) fail('有多筆報名符合此身分，請由現場工作人員核對', 409);
+  if (!matches.length) fail('找不到該級別與組別的報名，請重新查詢或洽現場報到櫃台', 404);
+  if (matches.length !== 1) fail('有多筆報名的姓名、級別與組別都相同，請由現場工作人員核對', 409);
   const [{ row, data }] = matches;
   if (row.payment_status !== 'confirmed' && !(row.payment_status === 'pending' && fees(data).total === 0)) {
     fail('這筆報名仍需核對款項，請至現場報到櫃台', 409);
