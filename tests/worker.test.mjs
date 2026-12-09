@@ -269,3 +269,61 @@ test('既有退費名單依報名時間預配，保留已發出的編號', () =>
  assert.equal(db.prepare('SELECT next_number FROM event_refund_sequence').get().next_number,12004);
  assert.equal(db.prepare('SELECT sum(checked_in) c FROM registrations').get().c,0);
 });
+
+test('桌次匯入比對缺少報名、同名與無座位，預覽後才套用新桌次', async () => {
+ const s=setup();
+ const time=new Date().toISOString();
+ const row=s.db.prepare('INSERT INTO registrations(id,submission_key,data,created_at,updated_at,table_number,ticket) VALUES(?,?,?,?,?,?,?)');
+ const records=[
+  ['first',{name:'測試同名',grade:'113',group:'企業管理組'},'B02'],
+  ['second',{name:'測試同名',grade:'112',group:'科技創新健康管理組'},''],
+  ['third',{name:'測試未排桌',grade:'113',group:'行銷組'},''],
+  ['fourth',{name:'測試原座',grade:'112',group:'財務金融組'},'C01'],
+ ];
+ for(const [id,data,table] of records) row.run(id,id,JSON.stringify(data),time,time,table,id);
+ const login=await s.call('/api/login','POST',{email:'owenhsu626@gmail.com',password:testPassword});
+ const manager=login.cookie.split(';')[0];
+ const rows=[
+  {line:2,name:'測試同名',grade:'113級',group:'企管',table:'A12'},
+  {line:3,name:'測試同名',table:'B11'},
+  {line:4,name:'尚未報名',table:'C09'},
+  {line:5,id:'second',table:'B08'},
+  {line:6,id:'fourth',table:'A01'},
+  {line:7,id:'fourth',table:'A02'},
+ ];
+ const preview='/api/admin/seating-import/preview', apply='/api/admin/seating-import/apply';
+ assert.equal((await s.call(preview,'POST',{rows})).status,401);
+ const review=await s.call(preview,'POST',{rows},manager);
+ assert.equal(review.status,200);
+ assert.equal(review.body.changed,2);
+ assert.deepEqual(review.body.missing.map((r)=>r.name),['尚未報名']);
+ assert.deepEqual(review.body.issues.map((r)=>r.line).sort((a,b)=>a-b),[3,6,7]);
+ assert.deepEqual(review.body.unseated.map((r)=>r.id),['third']);
+ assert.equal(s.db.prepare("SELECT table_number FROM registrations WHERE id='first'").get().table_number,'B02');
+ s.db.exec("UPDATE registrations SET revision=revision+1 WHERE id='second'");
+ assert.equal((await s.call(apply,'POST',{rows,version:review.body.version},manager)).status,409);
+ assert.equal(s.db.prepare("SELECT count(*) c FROM audit WHERE action='table-import'").get().c,0);
+ const latest=(await s.call(preview,'POST',{rows},manager)).body;
+ const result=await s.call(apply,'POST',{rows,version:latest.version},manager);
+ assert.equal(result.status,200);
+ assert.equal(result.body.updated,2);
+ assert.deepEqual(result.body.unseated.map((r)=>r.id),['third']);
+ assert.deepEqual(s.db.prepare('SELECT table_number FROM registrations ORDER BY id').all().map((r)=>r.table_number),['A12','C01','B08','']);
+ assert.equal(s.db.prepare("SELECT count(*) c FROM audit WHERE action='table-import'").get().c,2);
+ assert.equal((await s.call(preview,'POST',{rows},manager)).body.changed,0);
+});
+
+test('含獨立存取密碼的測試站保護頁面和 API', async () => {
+ const {env}=setup();
+ env.STAGING_ACCESS_REQUIRED='true';
+ const get=(path,auth)=>worker.fetch(new Request(origin+path,{headers:auth?{Authorization:auth}:{}}),env,{});
+ assert.equal((await get('/check-in')).status,503);
+ env.STAGING_ACCESS_PASSWORD='test-only-staging-secret';
+ for(const path of ['/check-in','/api/config','/templates/seating-import.xlsx']){
+  const denied=await get(path);
+  assert.equal(denied.status,401);
+  assert.match(denied.headers.get('www-authenticate'),/^Basic /);
+ }
+ assert.equal((await get('/api/config','Basic '+btoa('emba-stage:bad'))).status,401);
+ assert.equal((await get('/check-in','Basic '+btoa('emba-stage:test-only-staging-secret'))).status,200);
+});

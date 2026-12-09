@@ -140,3 +140,11 @@ npx wrangler deploy --config wrangler.staging.jsonc
 ```
 
 正式站沿用 `emba.bcb.com.tw` 與原本的 D1 綁定。驗收後先套用報到相關的三個待執行遷移（`0005` 到 `0007`），再以正式設定部署程式。可在正式設定填寫 `CHECKIN_OPENS_AT`（含時區的 ISO 8601 時間）控制自助報到開放時間。
+
+## Excel 桌次匯入
+
+工作人員在管理後台開啟「桌次匯入」，下載範本或選擇自己的 `.xlsx` 工作表。每列至少需有桌次和姓名或報名編號。用報名編號能直接核對，僅有姓名時可用級別及組別區分同名。檔案比對後會列出需新增報名、需人工核對及仍無座位的人員。確認套用後，相符的資料會以本次提供的桌次為主。
+
+測試站有單獨的存取密碼，由 Wrangler secret `STAGING_ACCESS_PASSWORD` 提供。可用 `--secrets-file` 搭配未納入版控的本機 JSON 檔首次設定；後續部署會沿用該 secret。測試站使用獨立 D1 複本，員工登入使用測試帳號。
+
+修改 Excel 讀取套件版本後，可用 `npm run build:excel-reader` 重新產生前端使用的讀取模組。

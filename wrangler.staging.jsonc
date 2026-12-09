@@ -2,25 +2,30 @@
   "name": "emba-homecoming-2026-staging",
   "main": "src/worker.js",
   "compatibility_date": "2026-10-14",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "run_worker_first": ["/api/*", "/ticket/*"]
+    "run_worker_first": true
   },
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "emba-homecoming-2026-staging",
-    "database_id": "1f473d1c-4938-4d13-9377-689573d5f20c",
-    "migrations_dir": "migrations"
-  }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "emba-homecoming-2026-staging-copy",
+      "database_id": "6c34e6b3-877a-48a2-b52d-db82e0fcc43f",
+      "migrations_dir": "migrations"
+    }
+  ],
   "vars": {
     "SITE_ORIGIN": "https://emba-homecoming-2026-staging.owenhsu626.workers.dev",
     "SUPER_ADMIN_EMAIL": "desk-test@example.invalid",
     "EMAIL_FROM_NAME": "EMBA 測試站",
-    "EVENT_SEATING_MAP": "/assets/seating-map-demo.png"
+    "EVENT_SEATING_MAP": "/assets/seating-map-demo.png",
+    "STAGING_ACCESS_REQUIRED": "true"
   }
 }

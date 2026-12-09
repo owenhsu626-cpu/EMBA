@@ -1,12 +1,27 @@
 import {passwordHash,verifyPassword,validPassword} from './passwords.js';
 import {fees,needsCashRefund,requiresDeposit,attendeeTypeLabels} from '../public/fees.js';
 import QRCode from 'qrcode/lib/server.js';
+import {timingSafeEqual} from 'node:crypto';
 import {publicEvent,staffEvent} from './event-check-in.js';
+import {seatingImport} from './seating-import.js';
 import {groups,plans,depositChoices,validateData,registrationState} from './catalog.js';
 const now=()=>new Date().toISOString();
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const token=()=>crypto.randomUUID()+crypto.randomUUID();
 const json=(d,status=200)=>Response.json(d,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+async function stagingAccess(req,env){
+ const password=env.STAGING_ACCESS_PASSWORD;
+ if(!password)return json({error:'測試站存取尚未設定'},503);
+ const headers={'Cache-Control':'no-store','WWW-Authenticate':'Basic realm="EMBA Staging", charset="UTF-8"'};
+ const supplied=req.headers.get('Authorization')||'';
+ const expected='Basic '+btoa('emba-stage:'+password);
+ if(supplied.length===expected.length){
+  const encode=new TextEncoder();
+  const [actualDigest,expectedDigest]=await Promise.all([hash(supplied),hash(expected)]);
+  if(timingSafeEqual(encode.encode(actualDigest),encode.encode(expectedDigest)))return null;
+ }
+ return new Response('請輸入測試站存取帳號與密碼。',{status:401,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
+}
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function body(req){if(Number(req.headers.get('content-length'))>1048576)fail('資料量超過上限',413);const raw=await req.text();if(new TextEncoder().encode(raw).length>1048576)fail('資料量超過上限',413);try{return JSON.parse(raw);}catch{fail('資料格式不正確');}}
@@ -38,6 +53,10 @@ async function createAdminRegistrations(env,actor,entries,sendReceived,ctx){
 }
 export default {async fetch(req,env,ctx){try{
  const u=new URL(req.url),path=u.pathname;
+ if(env.STAGING_ACCESS_REQUIRED==='true'){
+  const denied=await stagingAccess(req,env);
+  if(denied)return denied;
+ }
  if(!path.startsWith('/api/')&&!path.startsWith('/ticket/'))return env.ASSETS.fetch(req);
  if(req.method!=='GET'&&req.headers.get('origin')!==u.origin)fail('來源驗證失敗',403);
  if(path.startsWith('/api/event/'))return await publicEvent(req,env,{body,fail,hash,json,limit,now});
@@ -82,6 +101,7 @@ export default {async fetch(req,env,ctx){try{
   const allowed=path==='/api/admin/reconciliations'&&req.method==='GET'||path.startsWith('/api/admin/reconciliation/')&&req.method==='PUT';
   if(!allowed)fail('此帳號僅能使用匯款對帳功能',403);
  }
+ if(path.startsWith('/api/admin/seating-import/'))return await seatingImport(req,env,a,{body,fail,hash,json,now});
  if(path.startsWith('/api/admin/event/'))return await staffEvent(req,env,a,{body,fail,json,now});
  if(path==='/api/admin/registrations'&&req.method==='GET'){const rows=(await env.DB.prepare('SELECT * FROM registrations ORDER BY created_at DESC').all()).results;return json(rows.map(r=>({...r,data:JSON.parse(r.data)})));}
  if(path==='/api/admin/registrations/manual'&&req.method==='POST'){

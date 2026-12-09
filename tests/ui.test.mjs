@@ -57,7 +57,7 @@ test('保證金名單狀態與快速退還按鈕',async()=>{
  const records=[{id:'REFUND',data:base,payment_status:'confirmed',checked_in:1,deposit_status:'pending',revision:2,table_number:'A01',created_at:new Date().toISOString()}, {id:'DONATE',data:{...base,depositChoice:depositChoices[1]},payment_status:'confirmed',checked_in:1,deposit_status:'pending',revision:1,created_at:new Date().toISOString()}, {id:'PAID',data:base,payment_status:'confirmed',checked_in:1,deposit_status:'cash',revision:1,created_at:new Date().toISOString()}];let saved;
  w.fetch=async(path,opts)=>({ok:true,json:async()=>{if(opts?.method==='PUT'){saved=JSON.parse(opts.body);records[0].deposit_status='cash';return {ok:true};}return path==='/api/me'?{email:'staff@example.org',super:false}:path==='/api/config'?config:records;}});
  w.eval(file('shared.js').replaceAll('export ','')+'\n'+file('admin.js').replace(/^import[^\n]*\n/gm,''));await tick();const list=w.document.querySelector('#list');assert.match(list.textContent,/未退還/);assert.match(list.textContent,/免退還/);assert.match(list.textContent,/已退還/);assert.match(list.textContent,/A01/);assert.equal(list.querySelectorAll('[data-refund]').length,1);
- w.confirm=()=>true;list.querySelector('[data-refund]').click();await tick();assert.deepEqual(saved,{revision:2,deposit_status:'cash'});assert.equal(w.document.querySelector('[data-refund]'),null);assert.ok(w.document.querySelector('button[disabled]').textContent.includes('CSV'));
+ w.confirm=()=>true;list.querySelector('[data-refund]').click();await tick();assert.deepEqual(saved,{revision:2,deposit_status:'cash'});assert.equal(w.document.querySelector('[data-refund]'),null);assert.equal(w.document.querySelector('[data-tab=seating]').textContent,'桌次匯入');
 });
 
 test('後台總覽清楚顯示單位及認桌成員姓名電話身分',async()=>{
