@@ -34,6 +34,7 @@ function guestPass(row) {
     table: row.table_number,
     gift: {
       code: row.gift_code,
+      manualCode: 'G-' + row.gift_code.slice(0, 10),
       qr: '/api/event/gift-qr/' + row.gift_code + '.svg',
       redeemed: Boolean(row.gift_redeemed_at),
     },
@@ -130,6 +131,24 @@ export async function publicEvent(req, env, { body, fail, hash, json, limit, now
   return json(guestPass(checked));
 }
 
+async function findGiftPass(env, code, fail) {
+  if (/^G[A-F0-9]{10}$/.test(code)) {
+    const matches = await env.DB.prepare(
+      passQuery + ' WHERE substr(p.gift_code,1,10)=? AND r.checked_in=1 LIMIT 2',
+    ).bind(code.slice(1)).all();
+    if (matches.results.length > 1) fail('有人使用相同的人工兌換代碼，請掃描贈品 QR Code', 409);
+    return matches.results[0];
+  }
+  if (!/^[A-F0-9]{32}$/.test(code)) fail('請掃描贈品 QR Code 或輸入人工兌換代碼');
+  return env.DB.prepare(passQuery + ' WHERE p.gift_code=? AND r.checked_in=1').bind(code).first();
+}
+
+async function findRefundPass(env, code, fail) {
+  if (!/^R[A-F0-9]{10}$/.test(code)) fail('請輸入有效的退費編號');
+  return env.DB.prepare(passQuery + ' WHERE p.refund_code=? AND r.checked_in=1')
+    .bind('R-' + code.slice(1)).first();
+}
+
 function deskResult(row, mode) {
   const data = JSON.parse(row.data);
   const refundStatus = cashStatus(row, data);
@@ -151,13 +170,8 @@ export async function staffEvent(req, env, actor, { body, fail, json, now }) {
   if (!match || req.method !== 'POST') fail('找不到此功能', 404);
   const [, mode, action] = match;
   const input = await body(req);
-  const compactCode = normalizeCode(input?.code);
-  const code = mode === 'gift' ? compactCode : compactCode.replace(/^R/, 'R-');
-  if (!(mode === 'gift' ? /^[A-F0-9]{32}$/ : /^R-[A-F0-9]{10}$/).test(code)) {
-    fail(mode === 'gift' ? '請掃描贈品 QR Code 或輸入贈品代碼' : '請輸入有效的退費編號');
-  }
-  const column = mode === 'gift' ? 'gift_code' : 'refund_code';
-  const row = await env.DB.prepare(passQuery + ` WHERE p.${column}=? AND r.checked_in=1`).bind(code).first();
+  const code = normalizeCode(input?.code);
+  const row = mode === 'gift' ? await findGiftPass(env, code, fail) : await findRefundPass(env, code, fail);
   if (!row) fail('找不到此編號，請確認來賓已完成報到', 404);
   const details = deskResult(row, mode);
   if (mode === 'refund' && details.status === 'none') fail('此報名資料沒有可辦理的現金退費', 404);

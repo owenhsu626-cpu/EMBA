@@ -68,7 +68,11 @@
           <div>
             <h2>領取贈品</h2>
             <p id="gift-instruction"></p>
-            <details id="gift-fallback"><summary>查看贈品代碼</summary><code id="gift-code"></code></details>
+            <button id="gift-manual" class="secondary-button" type="button" aria-expanded="false" aria-controls="gift-fallback">人工兌換</button>
+            <div id="gift-fallback" hidden>
+              <code id="gift-code"></code>
+              <p>請工作人員在贈品櫃台輸入此代碼並確認兌換。</p>
+            </div>
           </div>
           <img id="gift-qr" width="156" height="156" alt="贈品兌換 QR Code">
         </div>

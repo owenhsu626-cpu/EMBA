@@ -166,6 +166,7 @@ test('姓名同名驗證、桌次、贈品 QR 和退款編號在自助報到後�
  assert.match(first.body.refund.code,/^R-[A-F0-9]{10}$/);
  assert.equal(first.body.refund.amount,1000);
  assert.equal(first.body.refund.status,'pending');
+ assert.match(first.body.gift.manualCode,/^G-[A-F0-9]{10}$/);
  assert.deepEqual((await s.call('/api/event/check-in','POST',check)).body,first.body);
  assert.equal(s.db.prepare("SELECT count(*) c FROM audit WHERE action='event-check-in'").get().c,1);
  const gift=await worker.fetch(new Request(origin+first.body.gift.qr),s.env,{waitUntil(){}});
@@ -193,7 +194,7 @@ test('櫃台需授權、兌換與退款各記一次，報到狀態與原後台�
  const recon=(await s.call('/api/login','POST',{email:'counter@example.invalid',password:testPassword})).cookie.split(';')[0];
 
  for (const mode of ['gift','refund']) {
-  const code=pass[mode].code;
+  const code=mode==='gift'?pass.gift.manualCode.toLowerCase():pass.refund.code;
   const base='/api/admin/event/'+mode;
   assert.equal((await s.call(base+'/lookup','POST',{code})).status,401);
   assert.equal((await s.call(base+'/lookup','POST',{code},recon)).status,403);
@@ -203,7 +204,7 @@ test('櫃台需授權、兌換與退款各記一次，報到狀態與原後台�
   if(mode==='refund') assert.equal(result.body.amount,1000);
   const input={code,revision:result.body.revision};
   assert.equal((await s.call(base+'/confirm','POST',input,manager)).status,200);
-  assert.equal((await s.call(base+'/confirm','POST',input,manager)).status,409);
+  assert.equal((await s.call(base+'/confirm','POST',{...input,code:pass[mode].code},manager)).status,409);
  }
  const updated=await s.call('/api/event/check-in','POST',paidCheck);
  assert.equal(updated.body.gift.redeemed,true);

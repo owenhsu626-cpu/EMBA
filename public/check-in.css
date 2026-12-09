@@ -176,8 +176,9 @@ button:disabled { opacity: .58; cursor: wait; }
   margin-top: 6px;
 }
 .gift-spot img { width: clamp(106px, 27vw, 156px); height: auto; }
-.gift-spot details { margin-top: 8px; color: var(--quiet); font-size: .84rem; }
-.gift-spot code { display: block; margin-top: 4px; overflow-wrap: anywhere; color: var(--ink); }
+.gift-spot #gift-manual { margin-top: 10px; }
+.gift-spot #gift-fallback { margin-top: 8px; color: var(--quiet); }
+.gift-spot code { display: block; color: var(--ink); font-size: 1rem; font-weight: 800; }
 
 .desk-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .desk-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 16px 0; }

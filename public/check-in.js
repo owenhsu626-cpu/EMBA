@@ -4,6 +4,8 @@ const byId = (id) => document.getElementById(id);
 const search = byId('name-form');
 const verify = byId('verify-form');
 const error = byId('check-error');
+const manualGift = byId('gift-manual');
+const giftFallback = byId('gift-fallback');
 const panels = ['search-panel', 'verify-panel', 'pass-panel'];
 let name = '';
 let options = [];
@@ -16,6 +18,11 @@ function groupText(identity) {
 function show(id) {
   for (const panel of panels) byId(panel).hidden = panel !== id;
   error.hidden = true;
+}
+
+function showManualGift(expanded) {
+  giftFallback.hidden = !expanded;
+  manualGift.setAttribute('aria-expanded', String(expanded));
 }
 
 async function submit(form, callback) {
@@ -39,7 +46,7 @@ function reset() {
   byId('pass-name').textContent = '';
   byId('refund-code').textContent = '';
   byId('gift-code').textContent = '';
-  byId('gift-fallback').open = false;
+  showManualGift(false);
   show('search-panel');
   search.elements.name.focus();
 }
@@ -57,9 +64,10 @@ function renderPass(pass) {
   byId('refund-code').textContent = pass.refund.code || '';
   byId('gift-instruction').textContent = pass.gift.redeemed ? '這份贈品已領取。' : '請將 QR Code 出示給贈品櫃台。';
   byId('gift-qr').hidden = pass.gift.redeemed;
-  byId('gift-fallback').hidden = pass.gift.redeemed;
+  manualGift.hidden = pass.gift.redeemed;
+  showManualGift(false);
   if (!pass.gift.redeemed) byId('gift-qr').src = pass.gift.qr;
-  byId('gift-code').textContent = pass.gift.redeemed ? '' : pass.gift.code;
+  byId('gift-code').textContent = pass.gift.redeemed ? '' : pass.gift.manualCode;
   show('pass-panel');
   byId('pass-title').focus();
 }
@@ -100,3 +108,4 @@ verify.addEventListener('submit', (event) => {
 });
 byId('back-to-search').addEventListener('click', reset);
 byId('start-over').addEventListener('click', reset);
+manualGift.addEventListener('click', () => showManualGift(giftFallback.hidden));
