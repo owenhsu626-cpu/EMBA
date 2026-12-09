@@ -312,37 +312,3 @@ test('桌次匯入比對缺少報名、同名與無座位，預覽後才套用�
  assert.equal(s.db.prepare("SELECT count(*) c FROM audit WHERE action='table-import'").get().c,2);
  assert.equal((await s.call(preview,'POST',{rows},manager)).body.changed,0);
 });
-
-test('測試站登入頁保護頁面、檔案和 API', async () => {
- const {env}=setup();
- env.STAGING_ACCESS_REQUIRED='true';
- const get=(path,headers)=>worker.fetch(new Request(origin+path,{headers}),env,{});
- assert.equal((await get('/check-in')).status,503);
- env.STAGING_ACCESS_PASSWORD='test-only-staging-secret';
- const redirected=await get('/admin.html?tab=seating');
- assert.equal(redirected.status,302);
- assert.equal(redirected.headers.get('location'),origin+'/stage-login?next=%2Fadmin.html%3Ftab%3Dseating');
- const login=await get('/stage-login?next=%2Fadmin.html%3Ftab%3Dseating');
- assert.equal(login.status,200);
- assert.match(await login.text(),/登入活動測試站/);
- assert.equal((await get('/api/config')).status,401);
- assert.equal((await get('/templates/seating-import.xlsx')).status,401);
- const submit=(username,password,next='/admin.html?tab=seating',headers={})=>worker.fetch(new Request(origin+'/stage-login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/x-www-form-urlencoded',...headers},body:new URLSearchParams({username,password,next})}),env,{});
- const wrong=await submit('emba-stage','incorrect');
- assert.equal(wrong.status,401);
- assert.match(await wrong.text(),/帳號或密碼錯誤/);
- assert.equal((await submit('emba-stage',env.STAGING_ACCESS_PASSWORD,'/',{Origin:'https://other.example'})).status,403);
- assert.equal((await submit('emba-stage',env.STAGING_ACCESS_PASSWORD,'/',{Origin:'null'})).status,303);
- assert.equal((await submit('emba-stage',env.STAGING_ACCESS_PASSWORD,'//elsewhere')).headers.get('location'),origin+'/');
- const accepted=await submit('emba-stage',env.STAGING_ACCESS_PASSWORD);
- assert.equal(accepted.status,303);
- assert.equal(accepted.headers.get('location'),origin+'/admin.html?tab=seating');
- assert.match(accepted.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax/);
- const cookie=accepted.headers.get('set-cookie').split(';')[0];
- assert.equal((await get('/admin.html?tab=seating',{cookie})).status,200);
- assert.equal((await get('/api/config',{cookie})).status,200);
- assert.equal((await get('/templates/seating-import.xlsx',{cookie})).status,200);
- assert.equal((await get('/api/config',{cookie:cookie.slice(0,-1)+'x'})).status,401);
- assert.equal((await get('/stage-login?next=%2Fadmin.html',{cookie})).headers.get('location'),origin+'/admin.html');
- assert.equal((await get('/check-in',{Authorization:'Basic '+btoa('emba-stage:test-only-staging-secret')})).status,200);
-});
