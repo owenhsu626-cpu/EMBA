@@ -56,7 +56,7 @@ function setMode(next) {
   byId('refund-tab').setAttribute('aria-pressed', String(mode === 'refund'));
   byId('camera-tools').hidden = mode !== 'gift';
   byId('desk-code-label').textContent = mode === 'gift' ? '人工兌換代碼或 QR Code 網址' : '退費編號';
-  lookup.elements.code.placeholder = mode === 'gift' ? 'G-XXXXXXXXXX' : 'R-XXXXXXXXXX';
+  lookup.elements.code.placeholder = mode === 'gift' ? 'G-XXXXXXXXXX' : 'R12001';
 }
 
 function giftCode(value) {
