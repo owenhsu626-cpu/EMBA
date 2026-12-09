@@ -145,6 +145,6 @@ npx wrangler deploy --config wrangler.staging.jsonc
 
 工作人員在管理後台開啟「桌次匯入」，下載範本或選擇自己的 `.xlsx` 工作表。每列至少需有桌次和姓名或報名編號。用報名編號能直接核對，僅有姓名時可用級別及組別區分同名。檔案比對後會列出需新增報名、需人工核對及仍無座位的人員。確認套用後，相符的資料會以本次提供的桌次為主。
 
-測試站有單獨的存取密碼，由 Wrangler secret `STAGING_ACCESS_PASSWORD` 提供。可用 `--secrets-file` 搭配未納入版控的本機 JSON 檔首次設定；後續部署會沿用該 secret。測試站使用獨立 D1 複本，員工登入使用測試帳號。
+測試站先顯示獨立登入頁，使用帳號 `emba-stage` 與 Wrangler secret `STAGING_ACCESS_PASSWORD`。登入後的保護工作階段有效 8 小時；後台仍需另用測試工作人員帳號登入。每次部署測試站都要用 `--secrets-file` 傳入未納入版控的本機 JSON 檔，避免新版本缺少存取密碼。測試站使用獨立 D1 複本。
 
 修改 Excel 讀取套件版本後，可用 `npm run build:excel-reader` 重新產生前端使用的讀取模組。

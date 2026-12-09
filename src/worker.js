@@ -9,18 +9,65 @@ const now=()=>new Date().toISOString();
 const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(x=>x.toString(16).padStart(2,'0')).join('');
 const token=()=>crypto.randomUUID()+crypto.randomUUID();
 const json=(d,status=200)=>Response.json(d,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
-async function stagingAccess(req,env){
+const stageCookie='emba_stage';
+const stageHeaders={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
+function safeStageNext(value){
+ return typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')&&!value.includes('\\')&&!value.startsWith('/stage-login')?value:'/';
+}
+async function stageSignature(password,value){
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const bytes=new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(value)));
+ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
+}
+async function validStageCookie(req,password){
+ const cookie=req.headers.get('cookie')?.match(/(?:^|;\s*)emba_stage=([^;]+)/)?.[1];
+ if(!cookie)return false;
+ const parts=cookie.split('.');
+ if(parts.length!==3||!/^\d{13}$/.test(parts[0])||!/^[-\w]{36}$/.test(parts[1])||!/^[-\w]{43}$/.test(parts[2]))return false;
+ if(Number(parts[0])<=Date.now()||Number(parts[0])>Date.now()+28800000)return false;
+ const expected=await stageSignature(password,parts[0]+'.'+parts[1]);
+ return timingSafeEqual(new TextEncoder().encode(parts[2]),new TextEncoder().encode(expected));
+}
+function stageLoginPage(next,error=''){
+ return new Response(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>登入測試站｜EMBA 校友回娘家</title><style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f1f5f2;color:#17352a;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif}.card{width:min(100%,430px);padding:36px;background:#fff;border-radius:20px;box-shadow:0 18px 50px #17352a1a}.eyebrow{font-size:13px;font-weight:700;letter-spacing:.12em;color:#43745b}h1{font-size:28px;margin:12px 0}.intro{color:#53675b;line-height:1.7;margin:0 0 26px}label{display:block;font-weight:650;margin:16px 0 7px}input{width:100%;padding:13px 14px;border:1px solid #bdcec2;border-radius:10px;font:inherit}input:focus{outline:3px solid #a5dbc0;outline-offset:1px}button{width:100%;margin-top:26px;padding:14px;border:0;border-radius:10px;background:#176744;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:hover{background:#105334}.error{color:#a43131;margin:18px 0 0;line-height:1.5}.note{font-size:13px;color:#607468;margin:22px 0 0;line-height:1.6}</style></head><body><main class="card"><div class="eyebrow">EMBA · TEST SITE</div><h1>登入活動測試站</h1><p class="intro">請輸入測試站存取帳號與密碼。進入管理後台後，還需使用工作人員帳號登入。</p><form action="/stage-login" method="post"><input type="hidden" name="next" value="${esc(next)}"><label for="username">存取帳號</label><input id="username" name="username" autocomplete="username" required value="emba-stage"><label for="password">存取密碼</label><input id="password" name="password" type="password" autocomplete="current-password" required autofocus><button type="submit">進入測試站</button></form>${error?`<p class="error" role="alert">${esc(error)}</p>`:''}<p class="note">這是測試環境。請勿在此使用正式站的工作人員密碼。</p></main></body></html>`,{status:error?401:200,headers:{...stageHeaders,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"}});
+}
+async function stagingAccess(req,env,u){
  const password=env.STAGING_ACCESS_PASSWORD;
  if(!password)return json({error:'測試站存取尚未設定'},503);
- const headers={'Cache-Control':'no-store','WWW-Authenticate':'Basic realm="EMBA Staging", charset="UTF-8"'};
+ const next=safeStageNext(u.searchParams.get('next'));
+ if(u.pathname==='/stage-login'&&req.method==='GET'){
+  if(await validStageCookie(req,password))return Response.redirect(u.origin+next,303);
+  return stageLoginPage(next);
+ }
+ if(u.pathname==='/stage-login'&&req.method==='POST'){
+  const origin=req.headers.get('origin');
+  if(origin&&origin!==u.origin&&origin!=='null')return json({error:'來源驗證失敗'},403);
+  if(Number(req.headers.get('content-length'))>4096)return json({error:'資料量超過上限'},413);
+  const raw=await req.text();
+  if(raw.length>4096)return json({error:'資料量超過上限'},413);
+  const form=new URLSearchParams(raw),destination=safeStageNext(form.get('next'));
+  await limit(env,'stage-login:'+await hash(req.headers.get('cf-connecting-ip')||'local'),20,600);
+  const supplied=''+(form.get('username')||'')+':'+(form.get('password')||'');
+  const expected='emba-stage:'+password;
+  const [actualDigest,expectedDigest]=await Promise.all([hash(supplied),hash(expected)]);
+  if(!timingSafeEqual(new TextEncoder().encode(actualDigest),new TextEncoder().encode(expectedDigest)))return stageLoginPage(destination,'帳號或密碼錯誤，請再試一次。');
+  const value=(Date.now()+28800000)+'.'+crypto.randomUUID();
+  const signed=value+'.'+await stageSignature(password,value);
+  return new Response(null,{status:303,headers:{...stageHeaders,'Location':u.origin+destination,'Set-Cookie':stageCookie+'='+signed+'; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=28800'}});
+ }
+ if(await validStageCookie(req,password))return null;
  const supplied=req.headers.get('Authorization')||'';
  const expected='Basic '+btoa('emba-stage:'+password);
  if(supplied.length===expected.length){
-  const encode=new TextEncoder();
   const [actualDigest,expectedDigest]=await Promise.all([hash(supplied),hash(expected)]);
-  if(timingSafeEqual(encode.encode(actualDigest),encode.encode(expectedDigest)))return null;
+  if(timingSafeEqual(new TextEncoder().encode(actualDigest),new TextEncoder().encode(expectedDigest)))return null;
  }
- return new Response('請輸入測試站存取帳號與密碼。',{status:401,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
+ if(req.method==='GET'&&!u.pathname.startsWith('/api/')&&(!u.pathname.includes('.')||u.pathname.endsWith('.html'))){
+  const destination=safeStageNext(u.pathname+u.search);
+  return new Response(null,{status:302,headers:{...stageHeaders,'Location':u.origin+'/stage-login?next='+encodeURIComponent(destination)}});
+ }
+ return json({error:'請先登入測試站'},401);
 }
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -54,7 +101,7 @@ async function createAdminRegistrations(env,actor,entries,sendReceived,ctx){
 export default {async fetch(req,env,ctx){try{
  const u=new URL(req.url),path=u.pathname;
  if(env.STAGING_ACCESS_REQUIRED==='true'){
-  const denied=await stagingAccess(req,env);
+  const denied=await stagingAccess(req,env,u);
   if(denied)return denied;
  }
  if(!path.startsWith('/api/')&&!path.startsWith('/ticket/'))return env.ASSETS.fetch(req);
