@@ -130,6 +130,10 @@ html { overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: 90px; }
 .event-page .lookup-entry:hover { background: #54171c; }
 .event-page .lookup-section { padding: 80px 0 88px; background: #f2ede4; }
 .event-page .lookup-section h2 { margin-bottom: 14px; }
+.event-page .lookup-section h1 { margin: 0 0 14px; font-size: clamp(30px, 4vw, 38px); }
+.lookup-page .topbar { background: #1c1714; }
+.lookup-page main { min-height: 100svh; padding-top: 72px; }
+.lookup-page .lookup-section { min-height: calc(100svh - 72px); padding-top: 72px; }
 .lookup-intro { margin: 0 0 26px; color: var(--color-muted); }
 .lookup-form { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .65fr) minmax(0, 1fr) auto; gap: 16px; align-items: end; }
 .event-page .lookup-form .field { min-width: 0; margin: 0; }

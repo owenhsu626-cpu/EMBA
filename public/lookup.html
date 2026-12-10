@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="查詢中興大學 EMBA 2026 校友回娘家活動報名紀錄。">
+<title>報名查詢・中興大學 EMBA 校友回娘家</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/event.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body class="event-page lookup-page">
+<a class="skip-link" href="#registration-lookup">跳至報名查詢</a>
+<header class="topbar" id="site-header">
+  <a class="brand" href="/">NCHU EMBA・2026</a>
+  <nav aria-label="主要導覽"><a href="/">返回首頁</a></nav>
+</header>
+<main>
+  <section class="panel lookup-section" id="registration-lookup" aria-labelledby="lookup-title">
+    <div class="section-inner">
+      <h1 id="lookup-title">報名查詢</h1>
+      <p class="lookup-intro">輸入姓名、級別與組別，查詢是否已有報名紀錄。結果不包含匯款狀態。</p>
+      <form id="registration-lookup-form" class="lookup-form">
+        <label class="field"><span>姓名</span><input name="name" type="text" autocomplete="name" maxlength="80" placeholder="請輸入完整姓名" required></label>
+        <label class="field"><span>級別</span><select name="grade" required><option value="">請選擇級別</option></select></label>
+        <label class="field"><span>組別</span><select name="group" required><option value="">請選擇組別</option></select></label>
+        <button type="submit" disabled>查詢是否已報名</button>
+      </form>
+      <p id="registration-lookup-result" class="lookup-result" role="status" aria-live="polite" tabindex="-1" hidden></p>
+    </div>
+  </section>
+</main>
+<footer class="footer">中興大學 EMBA 校友回娘家活動小組</footer>
+<script type="module" src="/registration-lookup.js"></script>
+</body>
+</html>

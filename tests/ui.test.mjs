@@ -16,6 +16,8 @@ test('首頁報名查詢以姓名級別組別查詢且只顯示有無紀錄',asy
  await tick();
  const form=w.document.querySelector('#registration-lookup-form');
  assert.equal(w.document.querySelector('.hero').nextElementSibling.id,'registration-lookup');
+ assert.equal(w.document.querySelector('.lookup-entry').getAttribute('href'),'/lookup.html');
+ assert.equal(w.document.querySelector('nav a[href="/lookup.html"]').textContent,'報名查詢');
  assert.equal(form.querySelector('button').disabled,false);
  assert.ok([...form.elements.group.options].some(option=>option.value==='企業管理組'));
  form.elements.name.value='測試校友';form.elements.grade.value='91';form.elements.group.value='企業管理組';
@@ -23,6 +25,18 @@ test('首頁報名查詢以姓名級別組別查詢且只顯示有無紀錄',asy
  assert.deepEqual(query,{name:'測試校友',grade:'91',group:'企業管理組'});
  assert.equal(w.document.querySelector('#registration-lookup-result').textContent,'已查到報名資料');
  assert.equal(w.document.querySelector('#registration-lookup-result').textContent.includes('0912345678'),false);
+});
+test('獨立報名查詢頁開啟即顯示表單並可查詢',async()=>{
+ const {w}=page(file('lookup.html'));
+ w.fetch=async(path)=>({ok:true,json:async()=>path==='/api/config'?config:{registered:false}});
+ w.eval(file('shared.js').replaceAll('export ','')+'\n'+file('registration-lookup.js').replace(/^import[^\n]*\n/gm,''));
+ await tick();
+ const form=w.document.querySelector('#registration-lookup-form');
+ assert.equal(form.querySelector('button').disabled,false);
+ assert.equal(form.closest('section').hasAttribute('data-reveal'),false);
+ form.elements.name.value='不存在的來賓';form.elements.grade.value='113';form.elements.group.value='企業管理組';
+ form.dispatchEvent(new w.Event('submit',{cancelable:true}));await tick();
+ assert.equal(w.document.querySelector('#registration-lookup-result').textContent,'未查到報名資料');
 });
 test('報名頁動態欄位、贊助金額及送出確認',async()=>{const {w}=page(file('index.html'));let sent;w.fetch=async(path,opts)=>({ok:true,json:async()=>path==='/api/config'?config:(sent=JSON.parse(opts.body),{id:'TEST-001'})});w.eval(file('shared.js').replaceAll('export ','')+'\n'+file('app.js').replace(/^import[^\n]*\n/gm,''));await tick();const form=w.document.querySelector('#form');assert.equal(form.hidden,false);assert.ok(w.document.querySelector('.fee-grid').textContent.includes('校友/在校生報名'));assert.equal(w.document.querySelector('#fees h2').textContent,'報名費用及退費機制說明');assert.match(w.document.querySelector('#fees').textContent,/活動當日完成報到後至晚上 20:30 止/);assert.match(w.document.querySelector('#fees').textContent,/認桌費用屬贊助性質，不予退還/);const groupInfo=w.document.querySelector('#site-header .group-signup-top');assert.match(groupInfo.textContent,/歡迎班上團體報名/);assert.equal(groupInfo.href,'https://lin.ee/VlPM8ui');const registrationInfo=w.document.querySelector('#registration .registration-group-note');assert.match(registrationInfo.textContent,/歡迎班上團體報名/);assert.equal(registrationInfo.querySelector('a').href,'https://lin.ee/VlPM8ui');
  const change=(name,value)=>{form.elements[name].value=value;form.dispatchEvent(new w.Event('change'));};assert.equal(form.elements.title.closest('.field').hidden,true);change('grade','其他');assert.equal(form.elements.gradeOther.required,true);change('grade','91');assert.equal(form.elements.gradeOther.required,false);
