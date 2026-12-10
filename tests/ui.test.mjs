@@ -68,3 +68,27 @@ test('後台總覽清楚顯示單位及認桌成員姓名電話身分',async()=>
  assert.match(list.textContent,/單位：主辦單位/);assert.match(list.textContent,/查看認桌名單（1 人）/);list.querySelector('summary').click();assert.match(list.textContent,/名單成員甲/);assert.match(list.textContent,/0922222222/);assert.match(list.textContent,/中興大學/);
  const search=w.document.querySelector('#search');search.value='名單成員甲';search.dispatchEvent(new w.Event('input'));assert.equal(w.document.querySelectorAll('#list tr').length,1);assert.match(list.textContent,/認桌負責人/);
 });
+
+test('後台名單標示並篩選團報來源，不增加報名筆數',async()=>{
+ const {w}=page(file('admin.html'));
+ const base={registrationType:'individual',name:'一般報名',grade:'113',group:'企業管理組',phone:'0911111111',email:'person@example.org',companionCount:0,note:''};
+ const records=[
+  {id:'GROUP-001',data:{...base,name:'團報人員',note:'來源：團報名單；缺級別組別'},payment_status:'pending'},
+  {id:'SINGLE-001',data:base,payment_status:'confirmed'},
+  {id:'TABLE-001',data:{...base,name:'認桌負責人',registrationType:'table',tableCount:1,rosterStatus:'pending'},payment_status:'pending'},
+ ].map(record=>({...record,checked_in:0,deposit_status:'pending',created_at:new Date().toISOString()}));
+ w.fetch=async path=>({ok:true,json:async()=>path==='/api/me'?{email:'staff@example.org',super:false}:path==='/api/config'?config:records});
+ w.eval(file('shared.js').replaceAll('export ','')+'\n'+file('admin.js').replace(/^import[^\n]*\n/gm,''));await tick();
+ const source=w.document.querySelector('#source-filter'),list=w.document.querySelector('#list');
+ assert.equal(w.document.querySelectorAll('#list tr').length,3);
+ assert.match(w.document.querySelector('.stats').textContent,/團報名單1/);
+ source.value='group';source.dispatchEvent(new w.Event('change'));
+ assert.equal(list.querySelectorAll('tr').length,1);
+ assert.match(list.textContent,/團報人員/);
+ assert.match(list.querySelector('.group-registration').textContent,/團報名單/);
+ source.value='table';source.dispatchEvent(new w.Event('change'));
+ assert.match(list.textContent,/認桌負責人/);
+ source.value='other';source.dispatchEvent(new w.Event('change'));
+ assert.equal(list.querySelectorAll('tr').length,1);
+ assert.match(list.textContent,/一般報名/);
+});

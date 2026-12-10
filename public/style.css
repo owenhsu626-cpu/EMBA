@@ -16,3 +16,6 @@
 :root{--site-font:'Noto Sans TC',sans-serif}body,.hero h1{font-family:var(--site-font)}
 
 .admin-body button.danger{background:#a12635;color:#fff}.admin-body button.danger:hover{background:#811c28}.admin-body button.danger:focus-visible{outline:3px solid #a12635;outline-offset:3px}
+.admin-body .badge.group-registration{background:#e5eef7;color:#254c72;font-weight:700}
+.admin-body .stats{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+@media(max-width:600px){.admin-body .stats{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-body .stats>div:last-child{grid-column:1/-1}.admin-body .toolbar input,.admin-body .toolbar select{width:100%;max-width:none}}
