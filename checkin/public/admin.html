@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>報到後台・中興大學 EMBA 校友回娘家</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header class="topbar">
+  <span class="brand">NCHU EMBA・報到後台</span>
+  <nav><a href="/staff.html">工作人員頁</a><button class="link" id="logout" type="button" hidden>登出</button></nav>
+</header>
+<main>
+  <section class="section" id="login-view" hidden>
+    <div class="inner login">
+      <h2>後台登入</h2>
+      <form id="login-form">
+        <label class="field"><span>後台密碼</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="block" type="submit">登入</button>
+      </form>
+      <p class="notice" id="login-msg" role="status" hidden></p>
+    </div>
+  </section>
+
+  <section class="section" id="admin-view" hidden>
+    <div class="inner wide">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
+        <h2 style="margin:0;flex:none">報到總覽</h2>
+        <button type="button" class="ghost small" id="refresh" style="flex:none">重新整理</button>
+      </div>
+      <div class="stats" id="stats"></div>
+
+      <div class="panel" id="unclaimed-panel" hidden>
+        <h3>未領款名單 <span class="muted">已報到＋應退款＋未退款</span></h3>
+        <div class="table-wrap" style="max-height:none"><table><thead><tr><th>退款編號</th><th>姓名</th><th>級別組別</th><th>桌次</th><th>報到時間</th></tr></thead><tbody id="unclaimed-body"></tbody></table></div>
+      </div>
+
+      <details class="panel" id="dup-panel">
+        <summary>重複 Email／電話待確認 <span id="dup-count"></span></summary>
+        <p class="muted">系統不會自動刪除。確認為重複報名後，點選該列開啟編輯，可刪除多餘的一筆。</p>
+        <div id="dup-list"></div>
+      </details>
+
+      <h2 style="margin:28px 0 12px">名單</h2>
+      <div class="toolbar">
+        <input type="search" id="q" placeholder="搜尋姓名、編號、電話、Email、桌次、退款編號">
+        <select id="filter">
+          <option value="">全部</option>
+          <option value="in">已報到</option>
+          <option value="out">未報到</option>
+          <option value="gift">已領贈品</option>
+          <option value="due">應退款（現金）</option>
+          <option value="unclaimed">未領款</option>
+          <option value="notable">桌次未排</option>
+        </select>
+        <button type="button" id="add">新增人員</button>
+        <button type="button" class="gold" id="upload">上傳 Excel 更新</button>
+        <button type="button" class="ghost" id="export">匯出 Excel</button>
+        <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+      </div>
+      <p class="muted" id="count"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>編號</th><th>姓名</th><th>級別組別</th><th>桌次</th><th>電話</th><th>餐食</th><th>攜眷</th><th>保證金</th><th>退款編號</th><th>報到</th><th>贈品</th><th>退款</th><th>備註</th></tr></thead>
+          <tbody id="people"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="edit">
+  <form method="dialog" id="edit-form">
+    <h3 id="edit-title">編輯人員</h3>
+    <div class="form-grid" id="edit-fields"></div>
+    <div class="status-grid" id="edit-status"></div>
+    <p class="notice" id="edit-msg" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="danger small" id="edit-delete">刪除</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" value="cancel" id="edit-cancel">取消</button>
+      <button type="submit" id="edit-save">儲存</button>
+    </div>
+    <details style="margin-top:16px" id="edit-history"><summary>修改紀錄</summary><div id="edit-audit" class="muted"></div></details>
+  </form>
+</dialog>
+
+<dialog id="import">
+  <form method="dialog">
+    <h3>上傳 Excel 預覽</h3>
+    <div id="import-body"></div>
+    <p class="notice" id="import-msg" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="import-cancel">取消</button>
+      <button type="button" id="import-commit">確認匯入</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/vendor/xlsx.full.min.js"></script>
+<script type="module" src="/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c1714">
+<title>工作人員・中興大學 EMBA 校友回娘家</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header class="topbar">
+  <span class="brand">NCHU EMBA・工作人員</span>
+  <nav><button class="link" id="logout" type="button" hidden>登出</button></nav>
+</header>
+<main>
+  <section class="section" id="login-view" hidden>
+    <div class="inner login">
+      <h2>工作人員登入</h2>
+      <p class="intro">請輸入工作人員密碼。</p>
+      <form id="login-form">
+        <label class="field"><span>密碼</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="block" type="submit">登入</button>
+      </form>
+      <p class="notice" id="login-msg" role="status" hidden></p>
+    </div>
+  </section>
+
+  <section class="section" id="work-view" hidden>
+    <div class="inner">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-gift" aria-selected="true">贈品兌換</button>
+        <button type="button" role="tab" id="tab-refund" aria-selected="false">保證金退款</button>
+      </div>
+
+      <div id="gift-pane">
+        <div class="scanner" id="scanner" hidden><video id="video" playsinline muted></video></div>
+        <div class="row">
+          <button type="button" id="scan-btn">開啟相機掃描</button>
+          <button type="button" class="ghost" id="scan-stop" hidden>關閉相機</button>
+        </div>
+        <form id="gift-form" class="row" style="margin-top:14px">
+          <input name="code" placeholder="或輸入 QR 下方代碼" autocomplete="off" autocapitalize="characters" required>
+          <button type="submit" class="gold" style="flex:none">查詢</button>
+        </form>
+        <div id="gift-result" aria-live="polite"></div>
+      </div>
+
+      <div id="refund-pane" hidden>
+        <form id="refund-form">
+          <label class="field"><span>退款編號</span><input name="no" placeholder="例：R1001" autocomplete="off" autocapitalize="characters" inputmode="text" required></label>
+          <button type="submit" class="block">查詢</button>
+        </form>
+        <div id="refund-result" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="/vendor/jsQR.js"></script>
+<script type="module" src="/staff.js"></script>
+</body>
+</html>

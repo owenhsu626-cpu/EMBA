@@ -1,0 +1,4 @@
+# 本機測試用；正式站請在 Cloudflare Pages 設定 → 環境變數（加密）
+ADMIN_PASSWORD=
+STAFF_PASSWORD=
+SESSION_SECRET=

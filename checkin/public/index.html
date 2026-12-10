@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1c1714">
+<title>現場報到・中興大學 EMBA 校友回娘家</title>
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/favicon.svg">
+</head>
+<body>
+<header class="hero">
+  <p class="hero-kicker">國立中興大學 EMBA・25 週年</p>
+  <div class="hero-logo"><img src="/assets/logo.webp" alt="興聲不息 25 載" width="900" height="672"></div>
+  <h1>興情相聚</h1>
+  <p class="hero-sub">2026 校友回娘家・現場報到</p>
+</header>
+<main>
+  <section class="section" id="step-name">
+    <div class="inner">
+      <h2>報到</h2>
+      <p class="intro">請輸入報名時填寫的姓名。</p>
+      <form id="name-form" autocomplete="off">
+        <label class="field"><span>姓名</span><input name="name" type="text" maxlength="40" placeholder="請輸入完整姓名" required autocomplete="name"></label>
+        <button class="block" type="submit">送出</button>
+      </form>
+      <p class="notice" id="name-msg" role="status" aria-live="polite" hidden></p>
+    </div>
+  </section>
+
+  <section class="section" id="step-choose" hidden>
+    <div class="inner">
+      <h2>確認身分</h2>
+      <p class="intro" id="choose-intro">請確認您的級別與組別。</p>
+      <form id="choose-form">
+        <ul class="choices" id="choices"></ul>
+        <button class="block" type="submit">確認報到</button>
+      </form>
+      <p class="notice" id="choose-msg" role="status" aria-live="polite" hidden></p>
+      <p class="center"><button class="ghost" type="button" data-reset>重新輸入姓名</button></p>
+    </div>
+  </section>
+
+  <section class="section" id="step-done" hidden>
+    <div class="inner">
+      <div class="done-head">
+        <p class="done-badge">✓ 報到完成</p>
+        <h2 id="done-name"></h2>
+        <p class="class" id="done-class"></p>
+        <p class="muted" id="done-time"></p>
+      </div>
+
+      <div class="card">
+        <h3>您的桌次</h3>
+        <div id="done-table"></div>
+      </div>
+
+      <div class="card">
+        <h3>贈品兌換 QR Code</h3>
+        <div id="done-gift"></div>
+      </div>
+
+      <div class="card" id="done-refund-card" hidden>
+        <h3>保證金退款</h3>
+        <div id="done-refund"></div>
+      </div>
+
+      <p class="center muted">此頁可截圖保存，重新查詢姓名也會回到此頁。</p>
+      <p class="center"><button class="ghost" type="button" data-reset>幫其他人報到</button></p>
+    </div>
+  </section>
+</main>
+<footer class="footer">中興大學 EMBA 校友回娘家活動小組</footer>
+<script type="module" src="/checkin.js"></script>
+</body>
+</html>
