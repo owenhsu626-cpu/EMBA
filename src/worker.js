@@ -40,6 +40,19 @@ export default {async fetch(req,env,ctx){try{
  if(!path.startsWith('/api/')&&!path.startsWith('/ticket/'))return env.ASSETS.fetch(req);
  if(req.method!=='GET'&&req.headers.get('origin')!==u.origin)fail('來源驗證失敗',403);
  if(path==='/api/config'&&req.method==='GET'){const s=await env.DB.prepare('SELECT * FROM settings WHERE id=1').first();return json({settings:s,state:registrationState(s),groups,plans,depositChoices});}
+ if(path==='/api/registration-status'&&req.method==='POST'){
+  await limit(env,'registration-status:'+await hash(req.headers.get('cf-connecting-ip')||'local'),40,600);
+  const b=await body(req),name=String(b.name??'').trim(),grade=String(b.grade??'').trim(),group=String(b.group??'').trim();
+  if(!name||name.length>80||!/^\d{2,3}$|^其他$|^不適用$/u.test(grade)||!(groups.includes(group)||group==='不適用'))fail('請填寫姓名，並選擇級別與組別');
+  if((grade==='不適用')!==(group==='不適用'))fail('級別與組別請都選擇「不適用」');
+  const compact=name.replace(/[ \u3000]/gu,'');
+  const found=await env.DB.prepare(`SELECT 1 AS found FROM registrations
+    WHERE replace(replace(trim(json_extract(data,'$.name')),' ',''),'　','')=?
+      AND coalesce(json_extract(data,'$.grade'),'')=?
+      AND coalesce(json_extract(data,'$.group'),'')=? LIMIT 1`)
+    .bind(compact,grade==='不適用'?'':grade,group==='不適用'?'':group).first();
+  return json({registered:Boolean(found)});
+ }
  if(path==='/api/register'&&req.method==='POST'){
   await limit(env,'register:'+await hash(req.headers.get('cf-connecting-ip')||'local'),600,3600);
   const s=await env.DB.prepare('SELECT * FROM settings WHERE id=1').first();if(registrationState(s)!=='open')fail('目前未開放報名',409);

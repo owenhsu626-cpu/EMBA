@@ -126,6 +126,18 @@ html { overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: 90px; }
 .event-page .agreement { width: fit-content; max-width: 100%; align-items: flex-start; }
 .event-page .error:not(:empty) { padding: 14px 18px; border-left: 2px solid var(--color-burgundy); background: #f7e9e7; color: #59181e; }
 .event-page #confirmation { padding-block: 16px; }
+.event-page .lookup-entry { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; margin-top: 4px; padding: 10px 24px; border: 1px solid #e6caa4; border-radius: 3px; background: #6e1f24; color: #fffaf3; font-size: 16px; font-weight: 600; text-decoration: none; }
+.event-page .lookup-entry:hover { background: #54171c; }
+.event-page .lookup-section { padding: 80px 0 88px; background: #f2ede4; }
+.event-page .lookup-section h2 { margin-bottom: 14px; }
+.lookup-intro { margin: 0 0 26px; color: var(--color-muted); }
+.lookup-form { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .65fr) minmax(0, 1fr) auto; gap: 16px; align-items: end; }
+.event-page .lookup-form .field { min-width: 0; margin: 0; }
+.event-page .lookup-form button { min-height: 56px; white-space: nowrap; }
+.lookup-result { margin: 28px 0 0; padding: 18px 22px; border: 1px solid #b8b0a4; background: #fffdf8; font-size: 19px; font-weight: 700; }
+.lookup-result[data-state="found"] { border-color: #91b7a0; background: #e5f3e9; color: #17543b; }
+.lookup-result[data-state="missing"] { border-color: #ceb68d; background: #f8f0df; color: #5a4325; }
+.lookup-result[data-state="error"] { border-color: #d1aaa6; background: #fbebea; color: #6e1f24; }
 .event-page summary { min-height: 48px; padding-block: 12px; color: var(--color-burgundy); cursor: pointer; font-weight: 600; }
 .event-page .footer { padding: 35px 24px max(40px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-rule); background: var(--color-paper); color: var(--color-muted); font-size: 14px; text-align: center; }
 .event-page .trap { position: absolute; left: -9999px; }
@@ -180,6 +192,10 @@ body.motion-ready [data-reveal].is-visible { opacity: 1; transform: translateY(0
   .event-page .amount-top { flex-wrap: wrap; gap: 8px 12px; }
   .event-page .amount-top > b { font-size: 16px; }
   .event-page .summary-total { font-size: 40px; }
+  .event-page .lookup-entry { width: min(100%, 280px); }
+  .event-page .lookup-section { padding: 60px 0 68px; }
+  .lookup-form { grid-template-columns: 1fr; gap: 15px; }
+  .event-page .lookup-form button { width: 100%; min-height: 56px; }
 }
 @media (max-width: 430px) {
   .amount-top { align-items: center; }

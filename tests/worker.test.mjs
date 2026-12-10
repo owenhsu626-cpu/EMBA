@@ -11,6 +11,20 @@ const origin='https://emba.bcb.com.tw';
 const testPassword='test-only-long-password';
 const sample=()=>({name:'測試校友',grade:'91',group:'企業管理組',phone:'0912345678',email:'test@example.org',remittance:'00123 extra',transferDate:'2026-10-14',diet:'葷食',companion:false,companionCount:0,depositChoice:depositChoices[0],sponsor:false,agree:true});
 function setup(){const db=new DatabaseSync(':memory:');for(const f of ['0001_initial.sql','0002_password_login.sql','0003_table_number.sql','0004_reconciliation_role.sql'])db.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));const DB={async batch(statements){db.exec('BEGIN');try{const results=[];for(const stmt of statements)results.push(await stmt.all());db.exec('COMMIT');return results;}catch(err){db.exec('ROLLBACK');throw err;}},prepare(sql){const stmt=db.prepare(sql);let args=[];return {bind(...a){args=a;return this;},async first(){return stmt.get(...args)||null;},async all(){return {results:stmt.all(...args)};},async run(){return stmt.run(...args);}};}};const env={DB,SITE_ORIGIN:origin,SUPER_ADMIN_EMAIL:'owenhsu626@gmail.com',ADMIN_INITIAL_PASSWORD:testPassword,EMAIL_FROM_NAME:'活動小組',EMAIL_FROM:'test@example.org',RESEND_API_KEY:'test',ASSETS:{fetch:()=>new Response('static')}};const pending=[];const ctx={waitUntil(p){pending.push(p);}};async function call(path,method='GET',data,cookie){const r=await worker.fetch(new Request(origin+path,{method,headers:{...(method!=='GET'?{origin,'Content-Type':'application/json'}:{}),...(cookie?{cookie}:{})},body:data?JSON.stringify(data):undefined}),env,ctx);await Promise.all(pending.splice(0));return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')};}return {db,env,call};}
+test('公開報名查詢只回覆有無紀錄，待核對也視為已有報名',async()=>{
+ const s=setup(),insert=s.db.prepare('INSERT INTO registrations(id,submission_key,data,created_at,updated_at,ticket,payment_status) VALUES(?,?,?,?,?,?,?)');
+ const add=(id,data,status)=>insert.run(id,id,JSON.stringify(data),'2026-12-01','2026-12-01',id+'-ticket',status);
+ add('PENDING',{...sample(),name:'待核對 校友'},'pending');
+ add('CONFIRMED',{...sample(),name:'已確認校友'},'confirmed');
+ add('GUEST',{...sample(),name:'來賓測試',grade:'',group:''},'pending');
+ const find=(name,grade='91',group='企業管理組')=>s.call('/api/registration-status','POST',{name,grade,group});
+ assert.deepEqual((await find('待核對校友')).body,{registered:true});
+ assert.deepEqual((await find('已確認校友')).body,{registered:true});
+ assert.deepEqual((await find('不在名單')).body,{registered:false});
+ assert.deepEqual((await find('已確認校友','91','行銷組')).body,{registered:false});
+ assert.deepEqual((await find('來賓測試','不適用','不適用')).body,{registered:true});
+ assert.equal((await find('來賓測試','不適用','企業管理組')).status,400);
+});
 test('資料驗證保留不限制字数匯款欄位、級別與攜伴條件',()=>{assert.equal(validateData(sample()).remittance,'00123 extra');assert.throws(()=>validateData({...sample(),grade:'90'}));assert.throws(()=>validateData({...sample(),companion:true,companionCount:0}));assert.throws(()=>validateData({...sample(),transferDate:'2026-02-30'}));assert.throws(()=>validateData({...sample(),agree:false}));assert.equal(validateData({...sample(),sponsor:true,sponsorPlan:'gold',sponsorAmount:1}).sponsorAmount,200000);});
 test('事業經營組可用於校友報名及認桌名單',()=>{assert.ok(groups.includes('事業經營組'));assert.equal(validateData({...sample(),group:'事業經營組'}).group,'事業經營組');});
 test('時間邊界及空白截止',()=>{assert.equal(registrationState({}), 'open');assert.equal(registrationState({opens_at:'2030-01-01'},0),'upcoming');assert.equal(registrationState({closes_at:'2026-01-01'},Date.parse('2026-01-01')),'closed');});
