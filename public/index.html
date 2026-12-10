@@ -35,9 +35,23 @@
       <h1>興情相聚</h1>
       <p class="hero-subtitle">2026 校友回娘家</p>
       <p class="hero-date">2026.12.12（六）18:00｜潮港城 3 樓</p>
-      <a class="lookup-entry" href="#registration-lookup">查詢報名結果</a>
+      <a class="lookup-entry" href="#registration-lookup">輸入姓名查詢報名</a>
     </div>
-    <a class="scroll-cue" href="#invitation" aria-label="向下捲動"><span></span></a>
+    <a class="scroll-cue" href="#registration-lookup" aria-label="前往報名查詢"><span></span></a>
+  </section>
+
+  <section class="panel lookup-section reveal" id="registration-lookup" data-reveal aria-labelledby="lookup-title">
+    <div class="section-inner">
+      <h2 id="lookup-title">報名查詢</h2>
+      <p class="lookup-intro">輸入姓名、級別與組別，查詢是否已有報名紀錄。結果不包含匯款狀態。</p>
+      <form id="registration-lookup-form" class="lookup-form">
+        <label class="field"><span>姓名</span><input name="name" type="text" autocomplete="name" maxlength="80" placeholder="請輸入完整姓名" required></label>
+        <label class="field"><span>級別</span><select name="grade" required><option value="">請選擇級別</option></select></label>
+        <label class="field"><span>組別</span><select name="group" required><option value="">請選擇組別</option></select></label>
+        <button type="submit" disabled>查詢是否已報名</button>
+      </form>
+      <p id="registration-lookup-result" class="lookup-result" role="status" aria-live="polite" tabindex="-1" hidden></p>
+    </div>
   </section>
 
   <section class="invitation reveal" id="invitation" data-reveal>
@@ -64,20 +78,6 @@
         <div><small>時間</small><b>18:00–20:30</b></div>
         <div class="fact-location"><small>地點</small><b>潮港城 3 樓</b><span class="fact-address">臺中市南屯區環中路四段 2 號</span></div>
       </div>
-    </div>
-  </section>
-
-  <section class="panel lookup-section reveal" id="registration-lookup" data-reveal aria-labelledby="lookup-title">
-    <div class="section-inner">
-      <h2 id="lookup-title">報名查詢</h2>
-      <p class="lookup-intro">輸入姓名、級別與組別，查詢是否已有報名紀錄。結果不包含匯款狀態。</p>
-      <form id="registration-lookup-form" class="lookup-form">
-        <label class="field"><span>姓名</span><input name="name" type="text" autocomplete="name" maxlength="80" placeholder="請輸入完整姓名" required></label>
-        <label class="field"><span>級別</span><select name="grade" required><option value="">請選擇級別</option></select></label>
-        <label class="field"><span>組別</span><select name="group" required><option value="">請選擇組別</option></select></label>
-        <button type="submit" disabled>查詢是否已報名</button>
-      </form>
-      <p id="registration-lookup-result" class="lookup-result" role="status" aria-live="polite" tabindex="-1" hidden></p>
     </div>
   </section>
 

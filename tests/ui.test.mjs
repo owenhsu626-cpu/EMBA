@@ -15,6 +15,7 @@ test('首頁報名查詢以姓名級別組別查詢且只顯示有無紀錄',asy
  w.eval(file('shared.js').replaceAll('export ','')+'\n'+file('registration-lookup.js').replace(/^import[^\n]*\n/gm,''));
  await tick();
  const form=w.document.querySelector('#registration-lookup-form');
+ assert.equal(w.document.querySelector('.hero').nextElementSibling.id,'registration-lookup');
  assert.equal(form.querySelector('button').disabled,false);
  assert.ok([...form.elements.group.options].some(option=>option.value==='企業管理組'));
  form.elements.name.value='測試校友';form.elements.grade.value='91';form.elements.group.value='企業管理組';
