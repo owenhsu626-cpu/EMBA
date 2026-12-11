@@ -136,7 +136,7 @@ async function openEdit(p) {
     try {
       const {audit} = await api('/api/admin/audit?person=' + encodeURIComponent(p.id));
       const ACT = {checkin: '前台報到', gift: '兌換贈品', refund: '退款', edit: '後台修改', create: '新增', delete: '刪除'};
-      $('#edit-audit').innerHTML = audit.length ? audit.map(a => `<div>${esc(twTime(a.created_at))}・${esc(ACT[a.action] || a.action)}・${esc(a.actor)}${a.action === 'edit' ? '：' + esc(Object.keys(JSON.parse(a.detail)).map(k => LABEL[k] || k).join('、')) : ''}</div>`).join('') : '無';
+      $('#edit-audit').innerHTML = audit.length ? audit.map(a => `<div>${esc(twTime(a.created_at))}・${esc(ACT[a.action] || a.action)}・${esc({public: '本人', staff: '工作人員', admin: '後台'}[a.actor] || a.actor)}${a.action === 'edit' ? '：' + esc(Object.keys(JSON.parse(a.detail)).map(k => LABEL[k] || k).join('、')) : ''}</div>`).join('') : '無';
     } catch {}
   }
 }
